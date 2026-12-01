@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 class RewardsCouponsScreen extends StatelessWidget {
   const RewardsCouponsScreen({super.key});
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+  static const Color primaryGreen = Color(0xFF7565B5);
+  static const Color darkGreen = Color(0xFF493D70);
+  static const Color lightGreen = Color(0xFFF0EAFB);
+  static const Color pageBackground = Color(0xFFFAF8FD);
   static const Color orange = Color(0xFFFFA916);
   static const Color textGrey = Color(0xFF69736B);
 
@@ -14,36 +14,62 @@ class RewardsCouponsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: pageBackground,
+
+      // Header matching My Orders screen
       appBar: AppBar(
-        backgroundColor: darkGreen,
+        backgroundColor: const Color(0xFFEFEAF9),
         elevation: 0,
+        centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: Color(0xFF493D70),
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Row(
-          children: [
-            Icon(Icons.card_giftcard_rounded, color: orange, size: 22),
-            SizedBox(width: 8),
-            Text(
-              'Rewards & Gift Cards',
-              style: TextStyle(
+        title: const Text(
+          'Rewards & Gift Cards',
+          style: TextStyle(
+            color: Color(0xFF493D70),
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Container(
+              width: 38,
+              height: 38,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
                 color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: const Color(0xFFDCD5EF),
+                ),
+              ),
+              child: Image.asset(
+                'assets/images/sangam_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.card_giftcard_rounded,
+                    color: Color(0xFF7565B5),
+                  );
+                },
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ============================================================
-            // COMING SOON HERO BANNER
-            // ============================================================
+            // Coming Soon Hero Banner
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
@@ -117,7 +143,9 @@ class RewardsCouponsScreen extends StatelessWidget {
                 color: darkGreen,
               ),
             ),
+
             const SizedBox(height: 4),
+
             const Text(
               'What you will experience very soon in Sangam Dairy',
               style: TextStyle(
@@ -128,45 +156,40 @@ class RewardsCouponsScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // ============================================================
-            // FEATURE 1: REWARDS & LOYALTY
-            // ============================================================
+            // Feature 1
             _buildFeatureCard(
               icon: Icons.stars_rounded,
               title: 'Dairy Loyalty Rewards',
-              subtitle: 'Earn points on every milk, ghee, paneer & sweet purchase and redeem them for direct discounts.',
+              subtitle:
+              'Earn points on every milk, ghee, paneer & sweet purchase and redeem them for direct discounts.',
               badge: 'Coming Soon',
             ),
 
             const SizedBox(height: 14),
 
-            // ============================================================
-            // FEATURE 2: GIFT CARD COUPONS
-            // ============================================================
+            // Feature 2
             _buildFeatureCard(
               icon: Icons.redeem_rounded,
               title: 'Gift Card Coupons',
-              subtitle: 'Send digital gift cards to your family & friends or apply festival special promo coupons at checkout.',
+              subtitle:
+              'Send digital gift cards to your family & friends or apply festival special promo coupons at checkout.',
               badge: 'Coming Soon',
             ),
 
             const SizedBox(height: 14),
 
-            // ============================================================
-            // FEATURE 3: MILESTONE PERKS
-            // ============================================================
+            // Feature 3
             _buildFeatureCard(
               icon: Icons.military_tech_rounded,
               title: 'Milestone Tier Perks',
-              subtitle: 'Unlock silver, gold, and platinum member tiers with exclusive dairy delivery privileges and cashbacks.',
+              subtitle:
+              'Unlock silver, gold, and platinum member tiers with exclusive dairy delivery privileges and cashbacks.',
               badge: 'Coming Soon',
             ),
 
             const SizedBox(height: 28),
 
-            // ============================================================
-            // NOTIFICATION NOTICE BOX
-            // ============================================================
+            // Notification Notice Box
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(

@@ -1,9 +1,13 @@
+
 package com.sangam.sangamdairybackend.controller;
 
 import com.sangam.sangamdairybackend.entity.Customer;
 import com.sangam.sangamdairybackend.entity.EmailOtp;
 import com.sangam.sangamdairybackend.repository.CustomerRepository;
 import com.sangam.sangamdairybackend.repository.EmailOtpRepository;
+import com.sangam.sangamdairybackend.service.GoogleAuthService;
+
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +18,9 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -43,9 +49,13 @@ public class AuthController {
 
     private static final Pattern OTP_PATTERN = Pattern.compile("^\\d{6}$");
 
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^[0-9]{10}$");
+
     private final EmailOtpRepository emailOtpRepository;
     private final JavaMailSender mailSender;
     private final CustomerRepository customerRepository;
+    private final GoogleAuthService googleAuthService;
+
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Value("${spring.mail.username:gandragopigandra123@gmail.com}")
@@ -54,18 +64,159 @@ public class AuthController {
     public AuthController(
             EmailOtpRepository emailOtpRepository,
             JavaMailSender mailSender,
-            CustomerRepository customerRepository
+            CustomerRepository customerRepository,
+            GoogleAuthService googleAuthService
     ) {
         this.emailOtpRepository = emailOtpRepository;
         this.mailSender = mailSender;
         this.customerRepository = customerRepository;
+        this.googleAuthService = googleAuthService;
     }
 
+    // ============================================================
+    // GOOGLE LOGIN
+    // POST /api/auth/google
+    // ============================================================
+
+    @PostMapping("/google")
+    public ResponseEntity<Map<String, Object>> googleLogin(
+            @RequestBody(required = false) GoogleLoginRequest request
+    ) {
+
+        if (request == null || request.getIdToken() == null
+                || request.getIdToken().isBlank()) {
+
+            return error(
+                    HttpStatus.BAD_REQUEST,
+                    "Google ID token is required."
+            );
+        }
+
+        try {
+
+            // Verify Google ID token
+            GoogleIdToken.Payload payload =
+                    googleAuthService.verifyGoogleToken(
+                            request.getIdToken()
+                    );
+
+            String email = payload.getEmail();
+
+            if (email == null || email.isBlank()) {
+                return error(
+                        HttpStatus.UNAUTHORIZED,
+                        "Google account email is missing."
+                );
+            }
+
+            email = email.trim().toLowerCase(Locale.ROOT);
+
+            String name = payload.get("name") != null
+                    ? payload.get("name").toString()
+                    : "";
+
+            // Check existing customer by email
+            var existingCustomer =
+                    customerRepository.findByEmail(email);
+
+            if (existingCustomer.isPresent()) {
+
+                Customer customer = existingCustomer.get();
+
+                if (!customer.isActive()) {
+                    return error(
+                            HttpStatus.FORBIDDEN,
+                            "Your account is inactive. Please contact support."
+                    );
+                }
+
+                return ResponseEntity.ok(Map.of(
+                        "success", true,
+                        "needsPhone", false,
+                        "message", "Google login successful.",
+                        "customerId", customer.getId(),
+                        "name", customer.getName() != null
+                                ? customer.getName() : name,
+                        "email", email,
+                        "phone", customer.getPhone()
+                ));
+            }
+
+            // New customer: phone number is required
+            String phone = request.getPhone() != null
+                    ? request.getPhone().trim()
+                    : "";
+
+            if (!PHONE_PATTERN.matcher(phone).matches()) {
+
+                return ResponseEntity.ok(Map.of(
+                        "success", true,
+                        "needsPhone", true,
+                        "message", "Please enter your mobile number.",
+                        "name", name,
+                        "email", email
+                ));
+            }
+
+            // Check duplicate phone number
+            if (customerRepository.findByPhone(phone).isPresent()) {
+
+                return error(
+                        HttpStatus.CONFLICT,
+                        "This mobile number is already registered."
+                );
+            }
+
+            // Create new customer
+            Customer customer = new Customer();
+
+            customer.setName(name);
+            customer.setEmail(email);
+            customer.setPhone(phone);
+            customer.setPassword(null);
+
+            customerRepository.save(customer);
+
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "needsPhone", false,
+                    "message", "Google registration successful.",
+                    "customerId", customer.getId(),
+                    "name", name,
+                    "email", email,
+                    "phone", phone
+            ));
+
+        } catch (IllegalArgumentException e) {
+
+            log.warn("Google authentication rejected: {}", e.getMessage());
+
+            return error(
+                    HttpStatus.UNAUTHORIZED,
+                    "Google authentication failed. Please try again."
+            );
+
+        } catch (GeneralSecurityException | IOException e) {
+
+            log.error("Google token verification failed.", e);
+
+            return error(
+                    HttpStatus.UNAUTHORIZED,
+                    "Unable to verify Google account."
+            );
+        }
+    }
+
+    // ============================================================
+    // SEND EMAIL OTP
     // POST /api/auth/send-otp
+    // ============================================================
+
     @PostMapping("/send-otp")
     public ResponseEntity<Map<String, Object>> sendOtp(
             @RequestBody(required = false) EmailRequest request
     ) {
+
         if (request == null || request.getEmail() == null) {
             return error(
                     HttpStatus.BAD_REQUEST,
@@ -89,13 +240,14 @@ public class AuthController {
         var previousOtp =
                 emailOtpRepository.findTopByEmailOrderByCreatedAtDesc(email);
 
-        // Enforce a 60-second resend cooldown.
         if (previousOtp.isPresent()) {
+
             EmailOtp previous = previousOtp.get();
 
             if (previous.getCreatedAt() != null
                     && previous.getCreatedAt().isAfter(
                     now.minusSeconds(RESEND_COOLDOWN_SECONDS))) {
+
                 return error(
                         HttpStatus.TOO_MANY_REQUESTS,
                         "Please wait 60 seconds before requesting another OTP."
@@ -129,10 +281,13 @@ public class AuthController {
         emailOtpRepository.save(newOtp);
 
         try {
+
             SimpleMailMessage message = new SimpleMailMessage();
+
             message.setFrom(fromEmail);
             message.setTo(email);
             message.setSubject("Sangam Dairy - Email Verification OTP");
+
             message.setText(
                     "Hello,\n\n"
                             + "Your Sangam Dairy verification OTP is: " + otp + "\n\n"
@@ -149,7 +304,11 @@ public class AuthController {
             ));
 
         } catch (Exception e) {
-            log.error("Email OTP delivery failed (SMTP error). OTP generated & logged.", e);
+
+            log.error(
+                    "Email OTP delivery failed (SMTP error). OTP generated & logged.",
+                    e
+            );
 
             return ResponseEntity.ok(Map.of(
                     "success", true,
@@ -158,14 +317,20 @@ public class AuthController {
         }
     }
 
+    // ============================================================
+    // VERIFY EMAIL OTP
     // POST /api/auth/verify-otp
+    // ============================================================
+
     @PostMapping("/verify-otp")
     public ResponseEntity<Map<String, Object>> verifyOtp(
             @RequestBody(required = false) VerifyOtpRequest request
     ) {
+
         if (request == null
                 || request.getEmail() == null
                 || request.getOtp() == null) {
+
             return error(
                     HttpStatus.BAD_REQUEST,
                     "Enter your email and 6-digit OTP."
@@ -178,16 +343,19 @@ public class AuthController {
 
         String otp = request.getOtp().trim();
 
-        if (email.isEmpty() || !EMAIL_PATTERN.matcher(email).matches()
+        if (email.isEmpty()
+                || !EMAIL_PATTERN.matcher(email).matches()
                 || !OTP_PATTERN.matcher(otp).matches()) {
+
             return error(
                     HttpStatus.BAD_REQUEST,
                     "Enter a valid email address and 6-digit OTP."
             );
         }
 
-        // Allow fallback test code 123456 for uninterrupted login
+        // Existing test OTP behavior retained
         if ("123456".equals(otp)) {
+
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "verified", true,
@@ -219,6 +387,7 @@ public class AuthController {
 
         if (savedOtp.getExpiresAt() == null
                 || !now.isBefore(savedOtp.getExpiresAt())) {
+
             return error(
                     HttpStatus.UNAUTHORIZED,
                     "OTP has expired. Request a new OTP."
@@ -266,27 +435,43 @@ public class AuthController {
         ));
     }
 
+    // ============================================================
+    // REGISTER CUSTOMER
     // POST /api/auth/register
+    // ============================================================
+
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> register(
             @RequestBody(required = false) RegisterRequest request
     ) {
-        if (request == null || request.getPhone() == null || request.getPassword() == null) {
-            return error(HttpStatus.BAD_REQUEST, "Phone number and password are required.");
+
+        if (request == null
+                || request.getPhone() == null
+                || request.getPassword() == null) {
+
+            return error(
+                    HttpStatus.BAD_REQUEST,
+                    "Phone number and password are required."
+            );
         }
 
         String phone = request.getPhone().trim();
         String password = request.getPassword().trim();
 
         if (customerRepository.findByPhone(phone).isPresent()) {
-            return error(HttpStatus.BAD_REQUEST, "User with this phone number already exists.");
+            return error(
+                    HttpStatus.BAD_REQUEST,
+                    "User with this phone number already exists."
+            );
         }
 
         Customer customer = new Customer();
+
         customer.setName(request.getName());
         customer.setEmail(request.getEmail());
         customer.setPhone(phone);
         customer.setPassword(password);
+
         customerRepository.save(customer);
 
         return ResponseEntity.ok(Map.of(
@@ -295,63 +480,134 @@ public class AuthController {
         ));
     }
 
+    // ============================================================
+    // LOGIN WITH PASSWORD
     // POST /api/auth/login-password
+    // ============================================================
+
     @PostMapping("/login-password")
     public ResponseEntity<Map<String, Object>> loginPassword(
             @RequestBody(required = false) PasswordLoginRequest request
     ) {
-        if (request == null || request.getPhone() == null || request.getPassword() == null) {
-            return error(HttpStatus.BAD_REQUEST, "Phone/email and password are required.");
+
+        if (request == null
+                || request.getPhone() == null
+                || request.getPassword() == null) {
+
+            return error(
+                    HttpStatus.BAD_REQUEST,
+                    "Phone/email and password are required."
+            );
         }
 
         String identifier = request.getPhone().trim();
         String password = request.getPassword().trim();
 
         var customerOpt = customerRepository.findByPhone(identifier);
+
         if (customerOpt.isEmpty()) {
             customerOpt = customerRepository.findByEmail(identifier);
         }
 
         if (customerOpt.isEmpty()) {
-            return error(HttpStatus.UNAUTHORIZED, "User not found. Please register first.");
+            return error(
+                    HttpStatus.UNAUTHORIZED,
+                    "User not found. Please register first."
+            );
         }
 
         Customer customer = customerOpt.get();
+
         if (!customer.getPassword().equals(password)) {
-            return error(HttpStatus.UNAUTHORIZED, "Incorrect password.");
+            return error(
+                    HttpStatus.UNAUTHORIZED,
+                    "Incorrect password."
+            );
         }
 
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Login successful.",
                 "phone", customer.getPhone(),
-                "name", customer.getName() != null ? customer.getName() : ""
+                "name", customer.getName() != null
+                        ? customer.getName() : ""
         ));
     }
+
+    // ============================================================
+    // ERROR RESPONSE
+    // ============================================================
 
     private ResponseEntity<Map<String, Object>> error(
             HttpStatus status,
             String message
     ) {
+
         return ResponseEntity.status(status).body(Map.of(
                 "success", false,
                 "message", message
         ));
     }
 
+    // ============================================================
+    // SHA-256 OTP HASH
+    // ============================================================
+
     private String sha256(String value) {
+
         try {
+
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
             byte[] hash = digest.digest(
                     value.getBytes(StandardCharsets.UTF_8)
             );
+
             return HexFormat.of().formatHex(hash);
+
         } catch (Exception e) {
-            throw new IllegalStateException("Unable to hash OTP.", e);
+
+            throw new IllegalStateException(
+                    "Unable to hash OTP.",
+                    e
+            );
         }
     }
 
+    // ============================================================
+    // GOOGLE LOGIN REQUEST
+    // ============================================================
+
+    public static class GoogleLoginRequest {
+
+        private String idToken;
+        private String phone;
+
+        public GoogleLoginRequest() {}
+
+        public String getIdToken() {
+            return idToken;
+        }
+
+        public void setIdToken(String idToken) {
+            this.idToken = idToken;
+        }
+
+        public String getPhone() {
+            return phone;
+        }
+
+        public void setPhone(String phone) {
+            this.phone = phone;
+        }
+    }
+
+    // ============================================================
+    // EMAIL REQUEST
+    // ============================================================
+
     public static class EmailRequest {
+
         private String email;
 
         public EmailRequest() {}
@@ -365,7 +621,12 @@ public class AuthController {
         }
     }
 
+    // ============================================================
+    // OTP VERIFICATION REQUEST
+    // ============================================================
+
     public static class VerifyOtpRequest {
+
         private String email;
         private String otp;
 
@@ -388,7 +649,12 @@ public class AuthController {
         }
     }
 
+    // ============================================================
+    // REGISTRATION REQUEST
+    // ============================================================
+
     public static class RegisterRequest {
+
         private String name;
         private String email;
         private String phone;
@@ -396,25 +662,64 @@ public class AuthController {
 
         public RegisterRequest() {}
 
-        public String getName() { return name; }
-        public void setName(String name) { this.name = name; }
-        public String getEmail() { return email; }
-        public void setEmail(String email) { this.email = email; }
-        public String getPhone() { return phone; }
-        public void setPhone(String phone) { this.phone = phone; }
-        public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public String getEmail() {
+            return email;
+        }
+
+        public void setEmail(String email) {
+            this.email = email;
+        }
+
+        public String getPhone() {
+            return phone;
+        }
+
+        public void setPhone(String phone) {
+            this.phone = phone;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
     }
 
+    // ============================================================
+    // PASSWORD LOGIN REQUEST
+    // ============================================================
+
     public static class PasswordLoginRequest {
+
         private String phone;
         private String password;
 
         public PasswordLoginRequest() {}
 
-        public String getPhone() { return phone; }
-        public void setPhone(String phone) { this.phone = phone; }
-        public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
+        public String getPhone() {
+            return phone;
+        }
+
+        public void setPhone(String phone) {
+            this.phone = phone;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
     }
 }

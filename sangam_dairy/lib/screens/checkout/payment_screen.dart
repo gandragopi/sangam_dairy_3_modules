@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../services/order_api_service.dart';
@@ -858,64 +857,43 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Scaffold(
       backgroundColor: pageBackground,
       appBar: AppBar(
-        backgroundColor: primaryGreen,
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF1E8FA),
+        foregroundColor: const Color(0xFF4B3864),
         elevation: 0,
-        centerTitle: false,
-        titleSpacing: 18,
-        title: Row(
-          children: [
-            Container(
+        centerTitle: true,
+        title: const Text(
+          'Payment',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Color(0xFF4B3864),
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
               width: 42,
               height: 42,
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius:
-                BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Image.asset(
                 'assets/images/sangam_logo.png',
                 fit: BoxFit.contain,
-                errorBuilder: (
-                    context,
-                    error,
-                    stackTrace,
-                    ) {
+                errorBuilder: (context, error, stackTrace) {
                   return const Icon(
                     Icons.local_drink_rounded,
-                    color: primaryGreen,
+                    color: Color(0xFF4B3864),
                   );
                 },
               ),
             ),
-            const SizedBox(width: 11),
-            const Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Sangam Dairy',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight:
-                    FontWeight.w900,
-                  ),
-                ),
-                Text(
-                  'Payment',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight:
-                    FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -1327,6 +1305,3 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 }
-
-
-

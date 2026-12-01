@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -15,10 +16,10 @@ class _WalletScreenState extends State<WalletScreen> {
   // COLORS
   // ============================================================
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color cream = Color(0xFFF6F9F6);
+  static const Color primaryGreen = Color(0xFF5577A8);
+  static const Color darkGreen = Color(0xFF26364A);
+  static const Color lightGreen = Color(0xFFEAF1F8);
+  static const Color cream = Color(0xFFF7F9FC);
   static const Color orange = Color(0xFFFFA916);
 
   // ============================================================
@@ -322,24 +323,46 @@ class _WalletScreenState extends State<WalletScreen> {
       backgroundColor: cream,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: darkGreen,
-        foregroundColor: Colors.white,
-        titleSpacing: 18,
-        title: const Row(
-          children: [
-            Icon(
-              Icons.account_balance_wallet_rounded,
-              size: 24,
-            ),
-            SizedBox(width: 10),
-            Text(
-              'Wallet & Loyalty',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
+        scrolledUnderElevation: 0,
+        backgroundColor: cream,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        title: const Text(
+          'Wallet & Loyalty',
+          style: TextStyle(
+            color: Color(0xFF26364A),
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0.1,
+          ),
+        ),
+        leading: IconButton(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: darkGreen,
+            size: 20,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F4F8),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE1E7EF)),
+              ),
+              child: const Icon(
+                Icons.account_balance_wallet_rounded,
+                color: primaryGreen,
+                size: 21,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       body: _loading
           ? const Center(
@@ -418,8 +441,8 @@ class _WalletScreenState extends State<WalletScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF075C2A),
-            Color(0xFF087A35),
+            Color(0xFF6553A5),
+            Color(0xFF8877C4),
           ],
         ),
         borderRadius: BorderRadius.circular(28),
@@ -544,7 +567,7 @@ class _WalletScreenState extends State<WalletScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: const Color(0xFFE0E7E1),
+          color: const Color(0xFFE7E1F2),
         ),
       ),
       child: Column(
@@ -798,7 +821,7 @@ class _WalletScreenState extends State<WalletScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFE0E7E1),
+          color: const Color(0xFFE7E1F2),
         ),
       ),
       child: Column(
@@ -1017,3 +1040,4 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 }
+

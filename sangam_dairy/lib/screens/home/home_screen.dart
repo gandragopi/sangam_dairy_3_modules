@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -25,20 +26,20 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // ============================================================
-  // COLORS
-  // ============================================================
+// ============================================================
+// COLORS
+// ============================================================
 
   static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+  static const Color darkGreen = Color(0xFF102A56);
+  static const Color lightGreen = Color(0xFFE8F2FF);
+  static const Color pageBackground = Color(0xFFF6F9FF);
   static const Color orange = Color(0xFFFFA916);
-  static const Color textGrey = Color(0xFF69736B);
+  static const Color textGrey = Color(0xFF65738B);
 
-  // ============================================================
-  // CONTROLLERS
-  // ============================================================
+// ============================================================
+// CONTROLLERS
+// ============================================================
 
   final TextEditingController _searchController =
   TextEditingController();
@@ -48,9 +49,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Timer? _bannerTimer;
 
-  // ============================================================
-  // STATE
-  // ============================================================
+// ============================================================
+// STATE
+// ============================================================
 
   int _currentBanner = 0;
 
@@ -60,9 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _productsLoading = true;
 
-  // ============================================================
-  // BANNERS
-  // ============================================================
+// ============================================================
+// BANNERS
+// ============================================================
 
   final List<Map<String, dynamic>> _banners = [
     {
@@ -85,9 +86,9 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   ];
 
-  // ============================================================
-  // CATEGORIES
-  // ============================================================
+// ============================================================
+// CATEGORIES
+// ============================================================
 
   final List<Map<String, dynamic>> _categories = [
     {
@@ -120,9 +121,9 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   ];
 
-  // ============================================================
-  // INIT
-  // ============================================================
+// ============================================================
+// INIT
+// ============================================================
 
   @override
   void initState() {
@@ -132,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadProducts();
   }
 
-  // ============================================================
+// ============================================================
 // LOAD / REFRESH PRODUCTS FROM BACKEND
 // ============================================================
 
@@ -150,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       setState(() {
-        // Keep the previous products if refresh fails.
+// Keep the previous products if refresh fails.
         _productsLoading = false;
       });
 
@@ -175,9 +176,9 @@ class _HomeScreenState extends State<HomeScreen> {
 // OPEN PRODUCT AND REFRESH HOME WHEN RETURNING
 // ============================================================
 
-  // ============================================================
-  // BANNER TIMER
-  // ============================================================
+// ============================================================
+// BANNER TIMER
+// ============================================================
 
   void _startBannerTimer() {
     _bannerTimer = Timer.periodic(
@@ -202,9 +203,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // DISPOSE
-  // ============================================================
+// ============================================================
+// DISPOSE
+// ============================================================
 
   @override
   void dispose() {
@@ -215,9 +216,9 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // ============================================================
-  // SEARCH
-  // ============================================================
+// ============================================================
+// SEARCH
+// ============================================================
 
   List<Map<String, dynamic>> get _filteredProducts {
     final activeProducts = _apiProducts
@@ -242,9 +243,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
-  // ============================================================
-  // OPEN CATEGORY
-  // ============================================================
+// ============================================================
+// OPEN CATEGORY
+// ============================================================
 
   void _openCategory(String categoryName) {
     if (categoryName.isEmpty) {
@@ -261,9 +262,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // OPEN PRODUCT
-  // ============================================================
+// ============================================================
+// OPEN PRODUCT
+// ============================================================
 
   Future<void> _openProduct(Map<String, dynamic> product) async {
     await Navigator.push<void>(
@@ -279,9 +280,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await _loadProducts();
   }
-  // ============================================================
-  // ADD TO CART
-  // ============================================================
+// ============================================================
+// ADD TO CART
+// ============================================================
 
   Future<void> _showCartMessage(
       Map<String, dynamic> product,
@@ -336,9 +337,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // BOTTOM NAVIGATION
-  // ============================================================
+// ============================================================
+// BOTTOM NAVIGATION
+// ============================================================
 
   void _onBottomNavigation(int index) {
     if (index == 0) {
@@ -388,9 +389,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // ============================================================
-  // BUILD
-  // ============================================================
+// ============================================================
+// BUILD
+// ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -435,29 +436,19 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: _buildShopByCategory(),
                         ),
 
-                        // SUBSCRIPTION
+// PROMOTIONS - responsive layout only
                         SliverToBoxAdapter(
-                          child: _buildSubscriptionCard(),
+                          child: _buildPromotionalCards(),
                         ),
 
-                        // OFFERS & DEALS
-                        SliverToBoxAdapter(
-                          child: _buildOffersCard(),
-                        ),
-
-                        // REWARDS & GIFT CARDS (COMING SOON)
-                        SliverToBoxAdapter(
-                          child: _buildRewardsAndCouponsCard(),
-                        ),
-
-                        // ALL PRODUCTS HEADER
+// ALL PRODUCTS HEADER
                         SliverToBoxAdapter(
                           child: _buildAllProductsHeader(
                             products.length,
                           ),
                         ),
 
-                        // LOADING / PRODUCT GRID
+// LOADING / PRODUCT GRID
                         if (_productsLoading)
                           const SliverToBoxAdapter(
                             child: Padding(
@@ -493,9 +484,9 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: _buildBottomNavigation(),
     );
   }
-  // ============================================================
-  // HEADER
-  // ============================================================
+// ============================================================
+// HEADER
+// ============================================================
 
   Widget _buildHeader() {
     return Container(
@@ -510,7 +501,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          // LOGO
+// LOGO
           Container(
             width: 48,
             height: 48,
@@ -538,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(width: 12),
 
-          // BRAND
+// BRAND
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -555,16 +546,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'Freshness you can trust',
                   style: TextStyle(
-                    fontSize: 11,
-                    color: textGrey,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    color: const Color(0xFF43516A),
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
             ),
           ),
 
-          // NOTIFICATIONS
+// NOTIFICATIONS
           _headerIconButton(
             icon: Icons.notifications_none_rounded,
             onTap: () {
@@ -580,7 +571,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(width: 8),
 
-          // WISHLIST
+// WISHLIST
           _headerIconButton(
             icon: Icons.favorite_border_rounded,
             onTap: () {
@@ -595,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(width: 8),
 
-          // CART
+// CART
           _headerIconButton(
             icon: Icons.shopping_cart_outlined,
             onTap: () {
@@ -612,9 +603,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // HEADER ICON
-  // ============================================================
+// ============================================================
+// HEADER ICON
+// ============================================================
 
   Widget _headerIconButton({
     required IconData icon,
@@ -645,9 +636,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // SEARCH
-  // ============================================================
+// ============================================================
+// SEARCH
+// ============================================================
 
   Widget _buildSearchHeader(int productCount) {
     return Container(
@@ -710,9 +701,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // BANNER
-  // ============================================================
+// ============================================================
+// BANNER
+// ============================================================
 
   Widget _buildBannerSlider() {
     return Padding(
@@ -725,7 +716,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         children: [
           SizedBox(
-            height: 205,
+            height: 190,
             child: PageView.builder(
               controller: _bannerController,
               itemCount: _banners.length,
@@ -782,11 +773,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
                               colors: [
-                                darkGreen.withValues(
-                                  alpha: 0.93,
+                                const Color(0xFF0B3B72).withValues(
+                                  alpha: 0.78,
                                 ),
-                                darkGreen.withValues(
-                                  alpha: 0.62,
+                                const Color(0xFF0B3B72).withValues(
+                                  alpha: 0.34,
                                 ),
                                 Colors.transparent,
                               ],
@@ -902,7 +893,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         .toString(),
                                     style:
                                     const TextStyle(
-                                      color: darkGreen,
+                                      color: Color(0xFF0757B8),
                                       fontSize: 11,
                                       fontWeight:
                                       FontWeight.w900,
@@ -957,9 +948,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // QUICK FEATURES
-  // ============================================================
+// ============================================================
+// QUICK FEATURES
+// ============================================================
 
   Widget _buildQuickFeatures() {
     final features = [
@@ -1061,9 +1052,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // FEATURE CARD
-  // ============================================================
+// ============================================================
+// FEATURE CARD
+// ============================================================
 
   Widget _featureCard({
     required IconData icon,
@@ -1071,10 +1062,10 @@ class _HomeScreenState extends State<HomeScreen> {
     required String subtitle,
   }) {
     return Container(
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: const Color(0xFFE3EAE4),
         ),
@@ -1085,13 +1076,13 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: lightGreen,
+              color: const Color(0xFFEAF3FF),
               borderRadius:
-              BorderRadius.circular(12),
+              BorderRadius.circular(14),
             ),
             child: Icon(
               icon,
-              color: primaryGreen,
+              color: const Color(0xFF1769C2),
               size: 20,
             ),
           ),
@@ -1111,9 +1102,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow:
                   TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: darkGreen,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF102A56),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.1,
                   ),
                 ),
 
@@ -1125,8 +1117,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow:
                   TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: textGrey,
-                    fontSize: 9,
+                    color: Color(0xFF34445D),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.05,
                   ),
                 ),
               ],
@@ -1137,9 +1131,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // SHOP BY CATEGORY
-  // ============================================================
+// ============================================================
+// SHOP BY CATEGORY
+// ============================================================
 
   Widget _buildShopByCategory() {
     return Padding(
@@ -1211,9 +1205,42 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // SUBSCRIPTION CARD
-  // ============================================================
+// ============================================================
+// RESPONSIVE PROMOTIONAL CARDS
+// Existing destinations and tap actions are unchanged.
+// ============================================================
+
+  Widget _buildPromotionalCards() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 1050) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildSubscriptionCard()),
+                Expanded(child: _buildOffersCard()),
+                Expanded(child: _buildRewardsAndCouponsCard()),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          children: [
+            _buildSubscriptionCard(),
+            _buildOffersCard(),
+            _buildRewardsAndCouponsCard(),
+          ],
+        );
+      },
+    );
+  }
+
+// ============================================================
+// SUBSCRIPTION CARD
+// ============================================================
 
   Widget _buildSubscriptionCard() {
     return Padding(
@@ -1238,7 +1265,7 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(24),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -1300,7 +1327,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         'Fresh milk,\nwithout the daily hassle.',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 21,
+                          fontSize: 17,
                           height: 1.15,
                           fontWeight:
                           FontWeight.w900,
@@ -1371,8 +1398,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 12),
 
                 Container(
-                  width: 82,
-                  height: 82,
+                  width: 58,
+                  height: 58,
                   decoration: BoxDecoration(
                     color: Colors.white
                         .withValues(
@@ -1383,7 +1410,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(
                     Icons.autorenew_rounded,
                     color: Colors.white,
-                    size: 43,
+                    size: 30,
                   ),
                 ),
               ],
@@ -1394,9 +1421,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // OFFERS & DEALS CARD
-  // ============================================================
+// ============================================================
+// OFFERS & DEALS CARD
+// ============================================================
 
   Widget _buildOffersCard() {
     return Padding(
@@ -1421,7 +1448,7 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(24),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -1448,10 +1475,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Row(
               children: [
-                // OFFER ICON
+// OFFER ICON
                 Container(
-                  width: 62,
-                  height: 62,
+                  width: 46,
+                  height: 46,
                   decoration: BoxDecoration(
                     color: orange.withValues(
                       alpha: 0.14,
@@ -1462,13 +1489,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(
                     Icons.local_offer_rounded,
                     color: orange,
-                    size: 32,
+                    size: 25,
                   ),
                 ),
 
-                const SizedBox(width: 15),
+                const SizedBox(width: 10),
 
-                // TEXT
+// TEXT
                 const Expanded(
                   child: Column(
                     crossAxisAlignment:
@@ -1478,7 +1505,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         'Offers & Deals',
                         style: TextStyle(
                           color: darkGreen,
-                          fontSize: 19,
+                          fontSize: 15,
                           fontWeight:
                           FontWeight.w900,
                         ),
@@ -1525,7 +1552,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(width: 8),
 
-                // OFFER BADGE
+// OFFER BADGE
                 Container(
                   padding:
                   const EdgeInsets.symmetric(
@@ -1569,9 +1596,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // REWARDS & GIFT CARDS CARD (COMING SOON)
-  // ============================================================
+// ============================================================
+// REWARDS & GIFT CARDS CARD (COMING SOON)
+// ============================================================
 
   Widget _buildRewardsAndCouponsCard() {
     return Padding(
@@ -1596,7 +1623,7 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(24),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -1623,10 +1650,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Row(
               children: [
-                // ICON
+// ICON
                 Container(
-                  width: 62,
-                  height: 62,
+                  width: 46,
+                  height: 46,
                   decoration: BoxDecoration(
                     color: primaryGreen.withValues(
                       alpha: 0.14,
@@ -1637,13 +1664,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(
                     Icons.card_giftcard_rounded,
                     color: primaryGreen,
-                    size: 32,
+                    size: 25,
                   ),
                 ),
 
-                const SizedBox(width: 15),
+                const SizedBox(width: 10),
 
-                // TEXT
+// TEXT
                 const Expanded(
                   child: Column(
                     crossAxisAlignment:
@@ -1653,7 +1680,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         'Rewards & Gift Cards',
                         style: TextStyle(
                           color: darkGreen,
-                          fontSize: 18,
+                          fontSize: 15,
                           fontWeight:
                           FontWeight.w900,
                         ),
@@ -1699,7 +1726,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(width: 8),
 
-                // BADGE
+// BADGE
                 Container(
                   padding:
                   const EdgeInsets.symmetric(
@@ -1741,9 +1768,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // CATEGORY LIST
-  // ============================================================
+// ============================================================
+// CATEGORY LIST
+// ============================================================
 
   Widget _buildCategoryList() {
     return LayoutBuilder(
@@ -1804,9 +1831,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // CATEGORY CARD
-  // ============================================================
+// ============================================================
+// CATEGORY CARD
+// ============================================================
 
   Widget _categoryCard(
       Map<String, dynamic> category,
@@ -1836,10 +1863,10 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius:
-            BorderRadius.circular(20),
+            BorderRadius.circular(22),
             border: Border.all(
               color:
-              const Color(0xFFE2E9E3),
+              const Color(0xFFE1EAF5),
             ),
           ),
           child: Column(
@@ -1849,7 +1876,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: double.infinity,
                   decoration:
                   BoxDecoration(
-                    color: pageBackground,
+                    color: const Color(0xFFEAF3FF),
                     borderRadius:
                     BorderRadius.circular(
                       15,
@@ -1884,9 +1911,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: darkGreen,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0B1F44),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ],
@@ -1896,9 +1923,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // ALL PRODUCTS HEADER
-  // ============================================================
+// ============================================================
+// ALL PRODUCTS HEADER
+// ============================================================
 
   Widget _buildAllProductsHeader(
       int count,
@@ -1962,9 +1989,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // PRODUCT GRID
-  // ============================================================
+// ============================================================
+// PRODUCT GRID
+// ============================================================
 
   Widget _buildProductGrid(
       List<Map<String, dynamic>> products,
@@ -2062,14 +2089,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // BOTTOM NAVIGATION
-  // ============================================================
+// ============================================================
+// BOTTOM NAVIGATION
+// ============================================================
 
   Widget _buildBottomNavigation() {
     return Container(
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
       decoration: BoxDecoration(
         color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFE4ECF6)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(
@@ -2085,10 +2115,10 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Padding(
           padding:
           const EdgeInsets.fromLTRB(
-            10,
-            7,
-            10,
-            7,
+            8,
+            8,
+            8,
+            8,
           ),
           child: Row(
             children: [
@@ -2127,9 +2157,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // BOTTOM NAV ITEM
-  // ============================================================
+// ============================================================
+// BOTTOM NAV ITEM
+// ============================================================
 
   Widget _bottomNavItem({
     required int index,
@@ -2165,7 +2195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 decoration:
                 BoxDecoration(
                   color: selected
-                      ? lightGreen
+                      ? const Color(0xFFE4F4E8)
                       : Colors.transparent,
                   borderRadius:
                   BorderRadius.circular(
@@ -2175,9 +2205,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Icon(
                   icon,
                   color: selected
-                      ? darkGreen
+                      ? primaryGreen
                       : const Color(
-                    0xFF536057,
+                    0xFF53627A,
                   ),
                   size: 21,
                 ),
@@ -2189,14 +2219,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 label,
                 style: TextStyle(
                   color: selected
-                      ? darkGreen
-                      : const Color(
-                    0xFF536057,
-                  ),
-                  fontSize: 10,
-                  fontWeight: selected
-                      ? FontWeight.w800
-                      : FontWeight.w500,
+                      ? primaryGreen
+                      : const Color(0xFF263D5B),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -2278,7 +2304,7 @@ class _ProductGridCard extends StatelessWidget {
             BorderRadius.circular(18),
             border: Border.all(
               color:
-              const Color(0xFFE0E8E1),
+              const Color(0xFFE1EAF5),
             ),
           ),
           child: Padding(
@@ -2293,7 +2319,7 @@ class _ProductGridCard extends StatelessWidget {
                     width: double.infinity,
                     decoration:
                     BoxDecoration(
-                      color: pageBackground,
+                      color: const Color(0xFFF0F6FF),
                       borderRadius:
                       BorderRadius.circular(
                         14,
@@ -2328,27 +2354,26 @@ class _ProductGridCard extends StatelessWidget {
                   overflow:
                   TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: darkGreen,
-                    fontSize: 12,
-                    fontWeight:
-                    FontWeight.w800,
+                    color: Color(0xFF0B1F44),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
                     height: 1.2,
+                    letterSpacing: 0.1,
                   ),
                 ),
 
                 if (packSize.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(
-                    packSize,
+                    '($packSize)',
                     maxLines: 1,
                     overflow:
                     TextOverflow.ellipsis,
-                    style:
-                    const TextStyle(
-                      color: textGrey,
-                      fontSize: 9,
-                      fontWeight:
-                      FontWeight.w500,
+                    style: const TextStyle(
+                      color: Color(0xFF26364A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
                     ),
                   ),
                 ],
@@ -2407,4 +2432,3 @@ class _ProductGridCard extends StatelessWidget {
     );
   }
 }
-

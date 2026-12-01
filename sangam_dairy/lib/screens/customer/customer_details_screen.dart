@@ -26,7 +26,35 @@ class _CustomerDetailsScreenState
   // CUSTOMER NAME
   // ============================================================
 
-  static const String customerName = 'Gopi Gandra';
+  String customerName = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRegisteredCustomerDetails();
+  }
+
+  Future<void> _loadRegisteredCustomerDetails() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final registeredName =
+        prefs.getString('sangam_signup_name') ?? '';
+    final registeredMobile =
+        prefs.getString('sangam_signup_mobile') ??
+            prefs.getString('sangam_customer_mobile') ??
+            '';
+
+    // Check the values in Android Studio Run console.
+    debugPrint('CUSTOMER DETAILS - SAVED NAME: $registeredName');
+    debugPrint('CUSTOMER DETAILS - SAVED MOBILE: $registeredMobile');
+
+    if (!mounted) return;
+
+    setState(() {
+      customerName = registeredName;
+      _mobileController.text = registeredMobile;
+    });
+  }
 
   // ============================================================
   // CONTROLLERS
@@ -402,22 +430,23 @@ class _CustomerDetailsScreenState
                   size: 21,
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'Name',
                         style: TextStyle(
                           color: Colors.black45,
                           fontSize: 11,
                         ),
                       ),
-                      SizedBox(height: 3),
+                      const SizedBox(height: 3),
                       Text(
-                        customerName,
-                        style: TextStyle(
+                        customerName.isNotEmpty
+                            ? customerName
+                            : 'Not available',
+                        style: const TextStyle(
                           color: darkGreen,
                           fontSize: 15,
                           fontWeight: FontWeight.w800,

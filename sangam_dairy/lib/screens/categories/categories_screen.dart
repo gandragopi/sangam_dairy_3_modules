@@ -4,10 +4,10 @@ import 'category_products_screen.dart';
 class CategoriesScreen extends StatelessWidget {
   const CategoriesScreen({super.key});
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+  static const Color primaryGreen = Color(0xFF7C6BC4);
+  static const Color darkGreen = Color(0xFF39445C);
+  static const Color lightGreen = Color(0xFFF1EEFA);
+  static const Color pageBackground = Color(0xFFF8F9FC);
   static const Color orange = Color(0xFFFFA916);
   static const Color textGrey = Color(0xFF69736B);
 
@@ -49,111 +49,55 @@ class CategoriesScreen extends StatelessWidget {
 
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        toolbarHeight: 72,
+        backgroundColor: const Color(0xFFEDE8FA),
         foregroundColor: darkGreen,
         automaticallyImplyLeading: false,
-        centerTitle: false,
-        titleSpacing: 18,
-
-        title: Row(
-          children: [
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(13),
-                onTap: () {
-                  Navigator.of(context).maybePop();
-                },
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: lightGreen,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: darkGreen,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(width: 13),
-
-            Container(
-              width: 48,
-              height: 48,
+        centerTitle: true,
+        leadingWidth: 64,
+        leading: IconButton(
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: Color(0xFF6655A8),
+            size: 25,
+          ),
+        ),
+        title: const Text(
+          'Categories',
+          style: TextStyle(
+            color: Color(0xFF39445C),
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 0.1,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Container(
+              width: 44,
+              height: 44,
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFFD9E8DD),
-                  width: 1,
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x10000000),
-                    blurRadius: 8,
-                    offset: Offset(0, 3),
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2DCF3)),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(9),
                 child: Image.asset(
                   'assets/images/sangam_logo.png',
                   fit: BoxFit.contain,
-                  errorBuilder: (
-                      BuildContext context,
-                      Object error,
-                      StackTrace? stackTrace,
-                      ) {
-                    return const Icon(
-                      Icons.storefront_rounded,
-                      color: primaryGreen,
-                      size: 26,
-                    );
-                  },
+                  errorBuilder: (context, error, stackTrace) =>
+                  const Icon(Icons.storefront_rounded,
+                      color: Color(0xFF7C6BC4), size: 25),
                 ),
               ),
             ),
-
-            const SizedBox(width: 13),
-
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Categories',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: darkGreen,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'Explore our products',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: textGrey,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
 
       body: Stack(
@@ -186,17 +130,17 @@ class CategoriesScreen extends StatelessWidget {
         }
 
         return GridView.builder(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(10),
           itemCount: categories.length,
           gridDelegate:
           SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
             childAspectRatio:
             constraints.maxWidth >= 900
-                ? 0.98
-                : 0.92,
+                ? 1.14
+                : 1.02,
           ),
           itemBuilder: (
               BuildContext context,
@@ -225,7 +169,7 @@ class CategoriesScreen extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(17),
         onTap: () {
           Navigator.push(
             context,
@@ -239,9 +183,9 @@ class CategoriesScreen extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(17),
             border: Border.all(
-              color: const Color(0xFFDCE9DF),
+              color: const Color(0xFFE8EAF1),
               width: 1,
             ),
             boxShadow: const [
@@ -262,10 +206,10 @@ class CategoriesScreen extends StatelessWidget {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: lightGreen,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(8),
                       child: Image.asset(
                         image,
                         fit: BoxFit.contain,
@@ -285,7 +229,7 @@ class CategoriesScreen extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 13),
+                const SizedBox(height: 8),
 
                 Text(
                   name,
@@ -293,13 +237,13 @@ class CategoriesScreen extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: darkGreen,
-                    fontSize: 17,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     height: 1.15,
                   ),
                 ),
 
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
 
                 Row(
                   children: [
@@ -311,21 +255,21 @@ class CategoriesScreen extends StatelessWidget {
                         style: const TextStyle(
                           color: primaryGreen,
                           fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: 30,
+                      height: 30,
                       decoration: BoxDecoration(
                         color: primaryGreen,
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: const Icon(
                         Icons.arrow_forward_rounded,
                         color: Colors.white,
-                        size: 18,
+                        size: 16,
                       ),
                     ),
                   ],

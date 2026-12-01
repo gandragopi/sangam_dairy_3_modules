@@ -22,17 +22,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // COLORS
   // ============================================================
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+  static const Color primaryGreen = Color(0xFF0866C6);
+  static const Color darkGreen = Color(0xFF102A63);
+  static const Color lightGreen = Color(0xFFE8F3FF);
+  static const Color pageBackground = Color(0xFFF2F8FF);
 
   // ============================================================
   // CUSTOMER DETAILS
   // ============================================================
 
-  static const String customerName = 'Gopi Gandra';
-
+  String _name = '';
+  String _email = '';
   String _mobile = '';
   String _address = '';
   String _city = '';
@@ -85,7 +85,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
 
     setState(() {
-      _mobile = prefs.getString('sangam_customer_mobile') ?? '';
+      _name = prefs.getString('sangam_signup_name') ?? '';
+      _email = prefs.getString('sangam_signup_email') ?? '';
+      _mobile = prefs.getString('sangam_signup_mobile') ??
+          prefs.getString('sangam_customer_mobile') ?? '';
       _address = prefs.getString('sangam_customer_address') ?? '';
       _city = prefs.getString('sangam_customer_city') ?? '';
       _pincode = prefs.getString('sangam_customer_pincode') ?? '';
@@ -229,7 +232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   _buildInputField(
                     controller: TextEditingController(
-                      text: customerName,
+                      text: _name,
                     ),
                     label: 'Name',
                     icon: Icons.person_outline_rounded,
@@ -425,8 +428,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         filled: true,
         fillColor: enabled
-            ? const Color(0xFFF8FAF8)
-            : const Color(0xFFF0F2F0),
+            ? const Color(0xFFF8FBFF)
+            : const Color(0xFFF0F5FC),
         labelStyle: TextStyle(
           color: Colors.grey.shade600,
           fontSize: 13,
@@ -434,13 +437,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFE1E7E2),
+            color: Color(0xFFD8E7F8),
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFE1E7E2),
+            color: Color(0xFFD8E7F8),
           ),
         ),
         focusedBorder: OutlineInputBorder(
@@ -453,7 +456,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFE1E7E2),
+            color: Color(0xFFD8E7F8),
           ),
         ),
       ),
@@ -506,21 +509,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             borderRadius: BorderRadius.circular(14),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 16,
+                horizontal: 24,
+                vertical: 18,
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 50,
-                    height: 50,
+                    width: 52,
+                    height: 52,
                     decoration: BoxDecoration(
                       color: lightGreen,
                       borderRadius: BorderRadius.circular(15),
                     ),
                     child: Icon(
                       icon,
-                      color: primaryGreen,
+                      color: title == 'Logout'
+                          ? const Color(0xFFE53935)
+                          : primaryGreen,
                       size: 25,
                     ),
                   ),
@@ -532,28 +537,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: darkGreen,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: title == 'Logout'
+                                ? const Color(0xFFE53935)
+                                : darkGreen,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           subtitle,
                           style: TextStyle(
-                            fontSize: 12.5,
-                            color: Colors.grey.shade600,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF53627D),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: Colors.grey.shade500,
-                    size: 25,
-                  ),
+                  if (title != 'Logout')
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF174A91),
+                      size: 28,
+                    ),
                 ],
               ),
             ),
@@ -564,7 +573,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: EdgeInsets.only(left: 85),
             child: Divider(
               height: 1,
-              color: Color(0xFFE4E9E5),
+              color: Color(0xFFE1ECF8),
             ),
           ),
       ],
@@ -584,7 +593,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Text(
         title,
         style: const TextStyle(
-          fontSize: 18,
+          fontSize: 19,
           fontWeight: FontWeight.w900,
           color: darkGreen,
         ),
@@ -728,18 +737,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(
-            90,
-            30,
+            86,
             28,
-            30,
+            28,
+            28,
           ),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
               colors: [
-                Color(0xFF075C2A),
-                Color(0xFF087A35),
+                Color(0xFF168BE8),
+                Color(0xFF0757B8),
               ],
             ),
             borderRadius: BorderRadius.only(
@@ -754,8 +763,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // ======================================================
 
               Container(
-                width: 82,
-                height: 82,
+                width: 76,
+                height: 76,
                 padding: const EdgeInsets.all(5),
                 decoration: const BoxDecoration(
                   color: Colors.white,
@@ -786,7 +795,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // USER DETAILS
               // ======================================================
 
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment:
                   CrossAxisAlignment.start,
@@ -801,13 +810,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     SizedBox(height: 5),
                     Text(
-                      customerName,
+                      _name.isNotEmpty ? _name : 'Your Name',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 26,
+                        fontSize: 27,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
+                    if (_email.isNotEmpty) ...[
+                      SizedBox(height: 4),
+                      Text(
+                        _email,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -878,7 +898,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFE0E7E1),
+          color: const Color(0xFFD8E7F8),
         ),
         boxShadow: [
           BoxShadow(
@@ -1006,8 +1026,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth:
-                        isDesktop ? 1180 : double.infinity,
+                        // Use nearly the full desktop width, matching the wide reference.
+                        maxWidth: isDesktop ? 1600 : double.infinity,
                       ),
                       child: Column(
                         crossAxisAlignment:
@@ -1017,7 +1037,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           // PROFILE HEADER
                           // ==================================================
 
-                          _buildProfileHeader(),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isDesktop ? 20 : 0,
+                            ),
+                            child: _buildProfileHeader(),
+                          ),
 
                           // ==================================================
                           // CONTENT
@@ -1025,9 +1050,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                           Padding(
                             padding: EdgeInsets.fromLTRB(
-                              isDesktop ? 0 : 16,
+                              isDesktop ? 20 : 16,
                               22,
-                              isDesktop ? 0 : 16,
+                              isDesktop ? 20 : 16,
                               35,
                             ),
                             child: Column(

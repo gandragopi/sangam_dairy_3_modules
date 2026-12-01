@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -8,24 +9,19 @@ class NotificationsScreen extends StatefulWidget {
       _NotificationsScreenState();
 }
 
-class _NotificationsScreenState
-    extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen> {
   static const Color primaryGreen = Color(0xFF087A35);
   static const Color darkGreen = Color(0xFF173B20);
   static const Color lightGreen = Color(0xFFE8F5E9);
   static const Color pageBackground = Color(0xFFF6F9F6);
   static const Color orange = Color(0xFFFFA916);
 
-  // ============================================================
   // NOTIFICATIONS
-  // ============================================================
-
   final List<Map<String, dynamic>> _notifications = [
     {
       'icon': Icons.local_offer_rounded,
       'title': 'Special Offer',
-      'message':
-      'Get fresh Sangam Dairy products at special prices.',
+      'message': 'Get fresh Sangam Dairy products at special prices.',
       'time': 'Today',
       'type': 'Offer',
       'read': false,
@@ -33,8 +29,7 @@ class _NotificationsScreenState
     {
       'icon': Icons.local_shipping_rounded,
       'title': 'Fresh Delivery',
-      'message':
-      'Your fresh dairy products are available for delivery.',
+      'message': 'Your fresh dairy products are available for delivery.',
       'time': 'Today',
       'type': 'Delivery',
       'read': false,
@@ -59,22 +54,14 @@ class _NotificationsScreenState
     },
   ];
 
-  // ============================================================
   // UNREAD COUNT
-  // ============================================================
-
   int get _unreadCount {
     return _notifications
-        .where(
-          (notification) => notification['read'] == false,
-    )
+        .where((notification) => notification['read'] == false)
         .length;
   }
 
-  // ============================================================
   // MARK ONE AS READ
-  // ============================================================
-
   void _markAsRead(int index) {
     if (_notifications[index]['read'] == true) {
       return;
@@ -85,10 +72,7 @@ class _NotificationsScreenState
     });
   }
 
-  // ============================================================
   // MARK ALL AS READ
-  // ============================================================
-
   void _markAllAsRead() {
     if (_unreadCount == 0) {
       return;
@@ -102,18 +86,13 @@ class _NotificationsScreenState
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
-          'All notifications marked as read',
-        ),
+        content: Text('All notifications marked as read'),
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  // ============================================================
   // CLEAR ALL
-  // ============================================================
-
   Future<void> _clearAll() async {
     if (_notifications.isEmpty) {
       return;
@@ -187,60 +166,45 @@ class _NotificationsScreenState
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
-          'All notifications cleared',
-        ),
+        content: Text('All notifications cleared'),
         behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  // ============================================================
-  // NOTIFICATION COLOR
-  // ============================================================
-
+  // NOTIFICATION ICON BACKGROUND
   Color _getIconBackground(String type) {
     switch (type) {
       case 'Offer':
         return const Color(0xFFFFF4DF);
-
       case 'Delivery':
         return const Color(0xFFEAF4FF);
-
       case 'Milk':
         return const Color(0xFFE8F5E9);
-
       case 'Welcome':
         return const Color(0xFFF3EAFB);
-
       default:
         return lightGreen;
     }
   }
 
+  // NOTIFICATION ICON COLOR
   Color _getIconColor(String type) {
     switch (type) {
       case 'Offer':
         return orange;
-
       case 'Delivery':
         return const Color(0xFF2878C8);
-
       case 'Milk':
         return primaryGreen;
-
       case 'Welcome':
         return const Color(0xFF7B4AA8);
-
       default:
         return primaryGreen;
     }
   }
 
-  // ============================================================
   // NOTIFICATION CARD
-  // ============================================================
-
   Widget _buildNotificationCard(
       Map<String, dynamic> notification,
       int index,
@@ -257,9 +221,7 @@ class _NotificationsScreenState
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: isRead
-              ? Colors.white
-              : const Color(0xFFF0FAF2),
+          color: isRead ? Colors.white : const Color(0xFFF0FAF2),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isRead
@@ -297,12 +259,10 @@ class _NotificationsScreenState
             // CONTENT
             Expanded(
               child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
@@ -370,10 +330,7 @@ class _NotificationsScreenState
     );
   }
 
-  // ============================================================
   // EMPTY STATE
-  // ============================================================
-
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
@@ -422,105 +379,88 @@ class _NotificationsScreenState
     );
   }
 
-  // ============================================================
-  // HEADER
-  // ============================================================
-
+  // UPDATED HEADER - ONLY UI CHANGE
   Widget _buildHeader(double width) {
-    final bool isDesktop = width >= 800;
-
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 34 : 18,
-        vertical: 18,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 12,
       ),
       decoration: const BoxDecoration(
-        color: darkGreen,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(24),
-        ),
+        color: Color(0xFFEFEAF9),
       ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: 1100,
+      child: Row(
+        children: [
+          // BACK ARROW
+          IconButton(
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            icon: const Icon(
+              Icons.arrow_back_rounded,
+              color: Color(0xFF493D70),
+              size: 24,
+            ),
+            tooltip: 'Back',
           ),
-          child: Row(
-            children: [
-              // BACK
-              IconButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                icon: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: Colors.white,
-                ),
-                tooltip: 'Back',
-              ),
 
-              const SizedBox(width: 6),
-
-              // TITLE
-              Expanded(
-                child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Notifications',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: isDesktop ? 23 : 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _unreadCount == 0
-                          ? 'You are all caught up'
-                          : '$_unreadCount unread notification${_unreadCount == 1 ? '' : 's'}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // UNREAD BADGE
-              if (_unreadCount > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: primaryGreen,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    '$_unreadCount New',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
+          // CENTER HEADING
+          Expanded(
+            child: Column(
+              children: [
+                const Text(
+                  'Notifications',
+                  style: TextStyle(
+                    color: Color(0xFF493D70),
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  _unreadCount == 0
+                      ? 'You are all caught up'
+                      : '$_unreadCount unread notifications',
+                  style: const TextStyle(
+                    color: Color(0xFF766B91),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+
+          // SANGAM LOGO
+          Container(
+            width: 38,
+            height: 38,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: const Color(0xFFDCD5EF),
+              ),
+            ),
+            child: Image.asset(
+              'assets/images/sangam_logo.png',
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.notifications_active_rounded,
+                  color: Color(0xFF7565B5),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  // ============================================================
   // BUILD
-  // ============================================================
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -539,17 +479,14 @@ class _NotificationsScreenState
                   child: _notifications.isEmpty
                       ? _buildEmptyState()
                       : SingleChildScrollView(
-                    physics:
-                    const BouncingScrollPhysics(),
+                    physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.symmetric(
-                      horizontal:
-                      isDesktop ? 32 : 16,
+                      horizontal: isDesktop ? 32 : 16,
                       vertical: 20,
                     ),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints:
-                        const BoxConstraints(
+                        constraints: const BoxConstraints(
                           maxWidth: 1100,
                         ),
                         child: Column(
@@ -563,25 +500,18 @@ class _NotificationsScreenState
                                   child: Row(
                                     children: [
                                       const Icon(
-                                        Icons
-                                            .notifications_active_outlined,
-                                        color:
-                                        primaryGreen,
+                                        Icons.notifications_active_outlined,
+                                        color: primaryGreen,
                                         size: 20,
                                       ),
-                                      const SizedBox(
-                                        width: 8,
-                                      ),
+                                      const SizedBox(width: 8),
                                       Text(
                                         '${_notifications.length} Notifications',
-                                        style:
-                                        const TextStyle(
-                                          color:
-                                          darkGreen,
+                                        style: const TextStyle(
+                                          color: darkGreen,
                                           fontSize: 15,
                                           fontWeight:
-                                          FontWeight
-                                              .w800,
+                                          FontWeight.w800,
                                         ),
                                       ),
                                     ],
@@ -590,19 +520,14 @@ class _NotificationsScreenState
 
                                 if (_unreadCount > 0)
                                   TextButton(
-                                    onPressed:
-                                    _markAllAsRead,
-                                    child:
-                                    const Text(
+                                    onPressed: _markAllAsRead,
+                                    child: const Text(
                                       'Mark all as read',
-                                      style:
-                                      TextStyle(
-                                        color:
-                                        primaryGreen,
+                                      style: TextStyle(
+                                        color: primaryGreen,
                                         fontSize: 12,
                                         fontWeight:
-                                        FontWeight
-                                            .w800,
+                                        FontWeight.w800,
                                       ),
                                     ),
                                   ),
@@ -611,10 +536,8 @@ class _NotificationsScreenState
                                   onPressed: _clearAll,
                                   tooltip: 'Clear all',
                                   icon: const Icon(
-                                    Icons
-                                        .delete_outline_rounded,
-                                    color:
-                                    Colors.redAccent,
+                                    Icons.delete_outline_rounded,
+                                    color: Colors.redAccent,
                                     size: 21,
                                   ),
                                 ),
@@ -628,12 +551,10 @@ class _NotificationsScreenState
                               _notifications.length,
                                   (index) {
                                 return Padding(
-                                  padding:
-                                  const EdgeInsets.only(
+                                  padding: const EdgeInsets.only(
                                     bottom: 14,
                                   ),
-                                  child:
-                                  _buildNotificationCard(
+                                  child: _buildNotificationCard(
                                     _notifications[index],
                                     index,
                                   ),
@@ -657,10 +578,8 @@ class _NotificationsScreenState
                                         stackTrace,
                                         ) {
                                       return const Icon(
-                                        Icons
-                                            .water_drop_rounded,
-                                        color:
-                                        primaryGreen,
+                                        Icons.water_drop_rounded,
+                                        color: primaryGreen,
                                         size: 30,
                                       );
                                     },
@@ -669,19 +588,16 @@ class _NotificationsScreenState
                                   const Text(
                                     'Sangam Dairy',
                                     style: TextStyle(
-                                      color:
-                                      primaryGreen,
+                                      color: primaryGreen,
                                       fontSize: 12,
-                                      fontWeight:
-                                      FontWeight.w800,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
                                   const Text(
                                     'Pure goodness. Every day.',
                                     style: TextStyle(
-                                      color:
-                                      Colors.black45,
+                                      color: Colors.black45,
                                       fontSize: 11,
                                     ),
                                   ),

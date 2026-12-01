@@ -18,9 +18,10 @@ class CategoryProductsScreen extends StatefulWidget {
 
 class _CategoryProductsScreenState
     extends State<CategoryProductsScreen> {
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+
+  static const Color primaryGreen = Color(0xFF8878C9);
+  static const Color darkGreen = Color(0xFF39445C);
+  static const Color pageBackground = Color(0xFFF7F7FA);
 
   List<Map<String, dynamic>> products = [];
 
@@ -44,6 +45,8 @@ class _CategoryProductsScreenState
   // ==========================================================
 
   Future<void> _loadCategoryProducts() async {
+    if (!mounted) return;
+
     setState(() {
       isLoading = true;
       errorMessage = null;
@@ -61,6 +64,7 @@ class _CategoryProductsScreenState
         products = loadedProducts
             .where(ProductApiService.isActiveProduct)
             .toList();
+
         isLoading = false;
       });
     } catch (e) {
@@ -74,46 +78,78 @@ class _CategoryProductsScreenState
     }
   }
 
+  // ==========================================================
+  // BUILD SCREEN
+  // ==========================================================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: pageBackground,
 
-      // ==========================================================
+      // ========================================================
       // APP BAR
-      // ==========================================================
+      // ========================================================
 
       appBar: AppBar(
-        backgroundColor: primaryGreen,
-        foregroundColor: Colors.white,
         elevation: 0,
+        toolbarHeight: 72,
+        backgroundColor: const Color(0xFFEDE8FA),
+        foregroundColor: darkGreen,
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        leadingWidth: 64,
         leading: IconButton(
+          tooltip: 'Back',
+          onPressed: () => Navigator.pop(context),
           icon: const Icon(
             Icons.arrow_back_rounded,
-            size: 28,
+            color: Color(0xFF6655A8),
+            size: 25,
           ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
         ),
         title: Text(
           widget.categoryName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
+            color: Color(0xFF39445C),
             fontSize: 20,
             fontWeight: FontWeight.w900,
+            letterSpacing: 0.1,
           ),
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Container(
+              width: 44,
+              height: 44,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2DCF3)),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.asset(
+                  'assets/images/sangam_logo.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) =>
+                  const Icon(Icons.storefront_rounded,
+                      color: Color(0xFF7C6BC4), size: 25),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-
-      // ==========================================================
-      // BODY
-      // ==========================================================
 
       body: Stack(
         children: [
-          // ========================================================
+
           // LOADING
-          // ========================================================
 
           if (isLoading)
             const Center(
@@ -122,23 +158,17 @@ class _CategoryProductsScreenState
               ),
             )
 
-          // ========================================================
           // ERROR
-          // ========================================================
 
           else if (errorMessage != null)
             _buildErrorState()
 
-          // ========================================================
           // EMPTY
-          // ========================================================
 
           else if (products.isEmpty)
               _buildEmptyState()
 
-            // ========================================================
             // PRODUCTS
-            // ========================================================
 
             else
               LayoutBuilder(
@@ -167,15 +197,18 @@ class _CategoryProductsScreenState
                       16,
                       30,
                     ),
+
                     itemCount: products.length,
+
                     gridDelegate:
                     SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 14,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 12,
                       childAspectRatio:
-                      width >= 600 ? 0.68 : 0.62,
+                      width >= 600 ? 0.78 : 0.72,
                     ),
+
                     itemBuilder: (
                         BuildContext context,
                         int index,
@@ -218,12 +251,15 @@ class _CategoryProductsScreenState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+
             Icon(
               Icons.cloud_off_rounded,
               size: 60,
               color: primaryGreen.withValues(alpha: 0.45),
             ),
+
             const SizedBox(height: 14),
+
             const Text(
               'Unable to load products',
               textAlign: TextAlign.center,
@@ -233,7 +269,9 @@ class _CategoryProductsScreenState
                 fontWeight: FontWeight.w800,
               ),
             ),
+
             const SizedBox(height: 8),
+
             const Text(
               'Please check your backend connection.',
               textAlign: TextAlign.center,
@@ -242,7 +280,9 @@ class _CategoryProductsScreenState
                 fontSize: 13,
               ),
             ),
+
             const SizedBox(height: 18),
+
             ElevatedButton.icon(
               onPressed: _loadCategoryProducts,
               style: ElevatedButton.styleFrom(
@@ -275,12 +315,15 @@ class _CategoryProductsScreenState
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+
           Icon(
             Icons.inventory_2_outlined,
             size: 60,
             color: primaryGreen.withValues(alpha: 0.45),
           ),
+
           const SizedBox(height: 14),
+
           const Text(
             'No products available',
             style: TextStyle(
@@ -308,8 +351,8 @@ class _CategoryProductCard extends StatelessWidget {
   final Map<String, dynamic> product;
   final VoidCallback onTap;
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
+  static const Color primaryGreen = Color(0xFF8878C9);
+  static const Color darkGreen = Color(0xFF39445C);
 
   // ==========================================================
   // DISPLAY IMAGE
@@ -334,8 +377,13 @@ class _CategoryProductCard extends StatelessWidget {
     return product['image']?.toString() ?? '';
   }
 
+  // ==========================================================
+  // BUILD PRODUCT CARD
+  // ==========================================================
+
   @override
   Widget build(BuildContext context) {
+
     final String name =
         product['name']?.toString() ?? '';
 
@@ -353,18 +401,23 @@ class _CategoryProductCard extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(17),
+      borderRadius: BorderRadius.circular(15),
+
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(15),
+
         child: Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(7),
+
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(15),
+
             border: Border.all(
-              color: const Color(0xFFE1EAE3),
+              color: const Color(0xFFE8EAF1),
             ),
+
             boxShadow: const [
               BoxShadow(
                 color: Color(0x0A000000),
@@ -373,10 +426,12 @@ class _CategoryProductCard extends StatelessWidget {
               ),
             ],
           ),
+
           child: Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
+
             children: [
+
               // ==================================================
               // PRODUCT IMAGE
               // ==================================================
@@ -384,17 +439,17 @@ class _CategoryProductCard extends StatelessWidget {
               Expanded(
                 child: Container(
                   width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7FAF7),
-                    borderRadius:
-                    BorderRadius.circular(13),
-                  ),
                   padding: const EdgeInsets.all(7),
+
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F6FA),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+
                   child: image.isEmpty
                       ? const Center(
                     child: Icon(
-                      Icons
-                          .image_not_supported_outlined,
+                      Icons.image_not_supported_outlined,
                       color: Colors.grey,
                       size: 32,
                     ),
@@ -402,15 +457,15 @@ class _CategoryProductCard extends StatelessWidget {
                       : Image.asset(
                     image,
                     fit: BoxFit.contain,
+
                     errorBuilder: (
-                        BuildContext context,
-                        Object error,
-                        StackTrace? stackTrace,
+                        context,
+                        error,
+                        stackTrace,
                         ) {
                       return const Center(
                         child: Icon(
-                          Icons
-                              .image_not_supported_outlined,
+                          Icons.image_not_supported_outlined,
                           color: Colors.grey,
                           size: 32,
                         ),
@@ -430,11 +485,12 @@ class _CategoryProductCard extends StatelessWidget {
                 name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+
                 style: const TextStyle(
-                  color: darkGreen,
-                  fontSize: 11,
+                  color: Color(0xFF39445C),
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  height: 1.15,
+                  height: 1.2,
                 ),
               ),
 
@@ -448,42 +504,71 @@ class _CategoryProductCard extends StatelessWidget {
                 packSize,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+
                 style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF777D89),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
 
               const SizedBox(height: 6),
 
               // ==================================================
-              // PRICE
+              // PRICE AND ADD BUTTON
               // ==================================================
 
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
                 children: [
-                  Expanded(
+
+                  // PRICE BADGE
+
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0ECFA),
+                      borderRadius: BorderRadius.circular(7),
+
+                      border: Border.all(
+                        color: const Color(0xFFDED6F1),
+                      ),
+                    ),
+
                     child: Text(
                       '₹$price',
+
                       style: const TextStyle(
-                        color: primaryGreen,
-                        fontSize: 13,
+                        color: Color(0xFF66569F),
+                        fontSize: 14,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
+
+                  // ADD BUTTON - VISUAL ONLY, AS IN ORIGINAL CODE
+
                   Container(
-                    width: 28,
-                    height: 28,
+                    width: 32,
+                    height: 32,
+
                     decoration: BoxDecoration(
-                      color: primaryGreen,
-                      borderRadius:
-                      BorderRadius.circular(8),
+                      color: const Color(0xFFF0ECFA),
+                      borderRadius: BorderRadius.circular(8),
+
+                      border: Border.all(
+                        color: const Color(0xFFDED6F1),
+                      ),
                     ),
+
                     child: const Icon(
                       Icons.add_rounded,
-                      color: Colors.white,
+                      color: Color(0xFF7765B5),
                       size: 18,
                     ),
                   ),

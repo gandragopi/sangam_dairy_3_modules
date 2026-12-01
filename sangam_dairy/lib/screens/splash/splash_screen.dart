@@ -77,7 +77,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   void _startAutoSlide() {
     _autoSlideTimer = Timer.periodic(
-      const Duration(seconds: 4),
+      const Duration(seconds: 3),
           (_) {
         if (!_pageController.hasClients) {
           return;
@@ -188,7 +188,7 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
 
-    final bool isSmallScreen = size.height < 700;
+    final bool isSmallScreen = size.height < 820;
     final bool isMobile = size.width < 700;
 
     return Scaffold(
@@ -202,7 +202,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
             return Center(
               child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
+                physics: const ClampingScrollPhysics(),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: maxWidth,
@@ -224,7 +224,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         ),
 
                         SizedBox(
-                          height: isSmallScreen ? 8 : 12,
+                          height: isSmallScreen ? 4 : 8,
                         ),
 
                         // ==================================================
@@ -270,7 +270,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         ),
 
                         SizedBox(
-                          height: isSmallScreen ? 22 : 32,
+                          height: isSmallScreen ? 10 : 16,
                         ),
 
                         // ==================================================
@@ -284,7 +284,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         ),
 
                         SizedBox(
-                          height: isSmallScreen ? 12 : 18,
+                          height: isSmallScreen ? 7 : 10,
                         ),
 
                         // ==================================================
@@ -294,7 +294,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         _buildPageIndicators(),
 
                         SizedBox(
-                          height: isSmallScreen ? 16 : 28,
+                          height: isSmallScreen ? 8 : 14,
                         ),
 
                         // ==================================================
@@ -307,7 +307,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         ),
 
                         SizedBox(
-                          height: isSmallScreen ? 16 : 28,
+                          height: isSmallScreen ? 7 : 12,
                         ),
 
                         // ==================================================
@@ -319,7 +319,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         ),
 
                         SizedBox(
-                          height: isSmallScreen ? 8 : 12,
+                          height: isSmallScreen ? 4 : 8,
                         ),
                       ],
                     ),
@@ -342,8 +342,8 @@ class _SplashScreenState extends State<SplashScreen> {
     required bool isSmallScreen,
   }) {
     final double logoSize = isMobile
-        ? (isSmallScreen ? 78 : 88)
-        : (isSmallScreen ? 90 : 108);
+        ? (isSmallScreen ? 62 : 72)
+        : (isSmallScreen ? 78 : 92);
 
     return Container(
       width: logoSize,
@@ -397,8 +397,8 @@ class _SplashScreenState extends State<SplashScreen> {
     required bool isSmallScreen,
   }) {
     final double bannerHeight = isMobile
-        ? (isSmallScreen ? 280 : 350)
-        : (isSmallScreen ? 400 : 460);
+        ? (isSmallScreen ? 205 : 245)
+        : (isSmallScreen ? 300 : 360);
 
     return SizedBox(
       width: width,
@@ -680,8 +680,8 @@ class _SplashScreenState extends State<SplashScreen> {
     return SizedBox(
       width: double.infinity,
       height: isMobile
-          ? (isSmallScreen ? 58 : 66)
-          : (isSmallScreen ? 62 : 72),
+          ? (isSmallScreen ? 48 : 54)
+          : (isSmallScreen ? 56 : 64),
       child: Clickable(
         onTap: _getStarted,
         child: Material(
