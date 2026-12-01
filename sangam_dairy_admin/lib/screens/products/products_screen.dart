@@ -95,14 +95,28 @@ class _ProductsScreenState extends State<ProductsScreen> {
       builder: (context) => const AddEditProductDialog(),
     );
 
-    if (result != null) {
+    if (result == null) return;
+
+    try {
       final added = await _api.addProduct(result);
+
       if (!mounted) return;
+
       setState(() {
         _products.insert(0, added);
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${added.name} created successfully!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to create product: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -113,15 +127,31 @@ class _ProductsScreenState extends State<ProductsScreen> {
       builder: (context) => AddEditProductDialog(product: product),
     );
 
-    if (result != null) {
+    if (result == null) return;
+
+    try {
       final updated = await _api.updateProduct(result);
+
       if (!mounted) return;
+
       setState(() {
         final index = _products.indexWhere((p) => p.id == updated.id);
-        if (index != -1) _products[index] = updated;
+        if (index != -1) {
+          _products[index] = updated;
+        }
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${updated.name} updated!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update product: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -131,7 +161,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Product?'),
-        content: Text('Are you sure you want to delete "${product.name}"? This action cannot be undone.'),
+        content: Text(
+          'Are you sure you want to delete "${product.name}"? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -139,21 +171,37 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+            ),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
 
-    if (confirm == true) {
+    if (confirm != true) return;
+
+    try {
       await _api.deleteProduct(product.id);
+
       if (!mounted) return;
+
       setState(() {
         _products.removeWhere((p) => p.id == product.id);
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${product.name} deleted.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete product: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

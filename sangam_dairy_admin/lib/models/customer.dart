@@ -28,12 +28,10 @@ class Customer {
       email: json['email']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
       city: json['city']?.toString() ?? '',
-      totalOrders: json['totalOrders'] ?? 0,
-      totalSpent: (json['totalSpent'] ?? 0).toDouble(),
-      joinedDate: json['joinedDate'] != null
-          ? DateTime.parse(json['joinedDate'].toString())
-          : DateTime.now(),
-      active: json['active'] ?? true,
+      totalOrders: _toInt(json['totalOrders']),
+      totalSpent: _toDouble(json['totalSpent']),
+      joinedDate: _toDate(json['joinedDate']),
+      active: json['active'] is bool ? json['active'] as bool : true,
     );
   }
 
@@ -49,5 +47,21 @@ class Customer {
       'joinedDate': joinedDate.toIso8601String(),
       'active': active,
     };
+  }
+
+  static int _toInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0.0;
+  }
+
+  static DateTime _toDate(dynamic value) {
+    if (value == null) return DateTime.now();
+    return DateTime.tryParse(value.toString()) ?? DateTime.now();
   }
 }

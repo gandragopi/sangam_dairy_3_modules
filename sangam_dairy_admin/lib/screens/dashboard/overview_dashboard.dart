@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../../models/dashboard_data.dart';
 import '../../models/order.dart';
 import '../../models/product.dart';
+import '../../services/dashboard_api_service.dart';
 import '../../services/order_api_service.dart';
 import '../../services/product_api_service.dart';
-import '../../services/export_service.dart';
 
 class OverviewDashboard extends StatefulWidget {
   final VoidCallback onNavigateToProducts;
@@ -24,10 +26,17 @@ class OverviewDashboard extends StatefulWidget {
 class _OverviewDashboardState extends State<OverviewDashboard> {
   final ProductApiService _productApi = ProductApiService();
   final OrderApiService _orderApi = OrderApiService();
+  final DashboardApiService _dashboardApi = DashboardApiService();
 
   List<Product> _products = [];
   List<Order> _orders = [];
+
+  DashboardSummary? _summary;
+  SalesOverview? _salesOverview;
+  List<DashboardRecentOrder> _recentOrders = [];
+
   bool _loading = true;
+  String? _dashboardError;
 
   @override
   void initState() {
@@ -36,36 +45,157 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
   }
 
   Future<void> _fetchData() async {
-    setState(() => _loading = true);
+    if (!mounted) return;
+
+    setState(() {
+      _loading = true;
+      _dashboardError = null;
+    });
+
+    List<Product> products = [];
+    List<Order> orders = [];
+
+    DashboardSummary? summary;
+    SalesOverview? salesOverview;
+    List<DashboardRecentOrder> recentOrders = [];
+
+    String? dashboardError;
+
     try {
-      final products = await _productApi.getProducts();
-      final orders = await _orderApi.getOrders();
-      if (!mounted) return;
-      setState(() {
-        _products = products;
-        _orders = orders;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
+      products = await _productApi.getProducts();
+    } catch (e) {
+      debugPrint('Dashboard products error: $e');
     }
+
+    try {
+      orders = await _orderApi.getOrders();
+    } catch (e) {
+      debugPrint('Dashboard orders error: $e');
+    }
+
+    try {
+      summary = await _dashboardApi.getSummary();
+    } catch (e) {
+      dashboardError = 'Dashboard Summary: $e';
+      debugPrint(dashboardError);
+    }
+
+    try {
+      recentOrders = await _dashboardApi.getRecentOrders(limit: 5);
+    } catch (e) {
+      dashboardError = dashboardError == null
+          ? 'Recent Orders: $e'
+          : '$dashboardError\nRecent Orders: $e';
+      debugPrint('Dashboard recent orders error: $e');
+    }
+
+    try {
+      salesOverview = await _dashboardApi.getSalesOverview(days: 30);
+    } catch (e) {
+      dashboardError = dashboardError == null
+          ? 'Sales Overview: $e'
+          : '$dashboardError\nSales Overview: $e';
+      debugPrint('Dashboard sales overview error: $e');
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      _products = products;
+      _orders = orders;
+      _summary = summary;
+      _recentOrders = recentOrders;
+      _salesOverview = salesOverview;
+      _dashboardError = dashboardError;
+      _loading = false;
+    });
   }
 
-  void _showEarningsDialog(String title, List<Order> orders, double totalAmount, String periodLabel) {
+  // Calculate paid order value for a given number of days.
+  double _getPaidSalesForDays(int days) {
+    final sales = _salesOverview;
+    if (sales == null) return 0;
+
+    final cutoff = DateTime.now();
+    final startDate = DateTime(
+      cutoff.year,
+      cutoff.month,
+      cutoff.day,
+    ).subtract(Duration(days: days - 1));
+
+    return sales.dailySales.fold<double>(0, (total, daily) {
+      final date = DateTime.tryParse(daily.date);
+      if (date == null) return total;
+
+      final dateOnly = DateTime(date.year, date.month, date.day);
+
+      if (!dateOnly.isBefore(startDate) &&
+          !dateOnly.isAfter(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
+        return total + daily.paidOrderValue;
+      }
+
+      return total;
+    });
+  }
+
+  // Calculate paid order count for a given number of days.
+  int _getPaidOrdersForDays(int days) {
+    final sales = _salesOverview;
+    if (sales == null) return 0;
+
+    final cutoff = DateTime.now();
+    final startDate = DateTime(
+      cutoff.year,
+      cutoff.month,
+      cutoff.day,
+    ).subtract(Duration(days: days - 1));
+
+    return sales.dailySales.fold<int>(0, (total, daily) {
+      final date = DateTime.tryParse(daily.date);
+      if (date == null) return total;
+
+      final dateOnly = DateTime(date.year, date.month, date.day);
+
+      if (!dateOnly.isBefore(startDate) &&
+          !dateOnly.isAfter(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
+        return total + daily.paidOrderCount;
+      }
+
+      return total;
+    });
+  }
+
+  void _showPaidSalesDialog(String title, int days, String periodLabel) {
+    final sales =
+        _salesOverview?.dailySales.where((daily) {
+          final date = DateTime.tryParse(daily.date);
+          if (date == null) return false;
+
+          final now = DateTime.now();
+          final today = DateTime(now.year, now.month, now.day);
+          final startDate = today.subtract(Duration(days: days - 1));
+          final dateOnly = DateTime(date.year, date.month, date.day);
+
+          return !dateOnly.isBefore(startDate) && !dateOnly.isAfter(today);
+        }).toList() ??
+        [];
+
+    final totalAmount = _getPaidSalesForDays(days);
+    final totalPaidOrders = _getPaidOrdersForDays(days);
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
             Icon(Icons.analytics_rounded, color: Colors.green.shade800),
             const SizedBox(width: 10),
-            Text(title),
+            Expanded(child: Text(title)),
           ],
         ),
         content: SizedBox(
-          width: 700,
-          height: 500,
+          width: 650,
+          height: 480,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -82,41 +212,101 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Total Earnings ($periodLabel)', style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+                        Text(
+                          'Paid Order Value ($periodLabel)',
+                          style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('₹${totalAmount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF087A35))),
+                        Text(
+                          '₹${totalAmount.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF087A35),
+                          ),
+                        ),
                       ],
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('Total Orders', style: TextStyle(color: Colors.grey.shade700, fontSize: 13)),
+                        Text(
+                          'Paid Orders',
+                          style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('${orders.length}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF172D1E))),
+                        Text(
+                          '$totalPaidOrders',
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF172D1E),
+                          ),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              Text('$periodLabel Earnings History & Orders List:', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              Text(
+                '$periodLabel Daily Sales History:',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
               const SizedBox(height: 8),
               Expanded(
-                child: orders.isEmpty
-                    ? const Center(child: Text('No orders found for this period.'))
+                child: sales.isEmpty
+                    ? const Center(
+                        child: Text('No sales data found for this period.'),
+                      )
                     : ListView.separated(
-                        itemCount: orders.length,
+                        itemCount: sales.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, index) {
-                          final o = orders[index];
+                          final daily = sales[index];
+
                           return ListTile(
                             leading: CircleAvatar(
                               backgroundColor: const Color(0xFFE9F7EC),
-                              child: Text('${index + 1}', style: const TextStyle(color: Color(0xFF087A35), fontWeight: FontWeight.bold)),
+                              child: Text(
+                                '${index + 1}',
+                                style: const TextStyle(
+                                  color: Color(0xFF087A35),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
-                            title: Text('Order #${o.id} • ${o.customerName}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                            subtitle: Text('${o.paymentMethod} • ${o.createdAt.toLocal().toString().split('.').first}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                            trailing: Text('₹${o.totalAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF087A35))),
+                            title: Text(
+                              daily.date,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Total Orders: ${daily.orderCount} | Paid Orders: ${daily.paidOrderCount}',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: Text(
+                              '₹${daily.paidOrderValue.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: Color(0xFF087A35),
+                              ),
+                            ),
                           );
                         },
                       ),
@@ -125,17 +315,8 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
           ),
         ),
         actions: [
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF087A35), foregroundColor: Colors.white),
-            onPressed: () {
-              final csv = ExportService.generateOrdersCSV(orders);
-              ExportService.downloadCSV(context, '${periodLabel.toLowerCase()}_earnings_history.csv', csv);
-            },
-            icon: const Icon(Icons.download_rounded, size: 16),
-            label: const Text('Export History CSV'),
-          ),
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
           ),
         ],
@@ -146,7 +327,7 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
   void _showTotalOrdersDialog() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Row(
           children: [
             Icon(Icons.local_shipping_outlined, color: Colors.indigo),
@@ -170,47 +351,92 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Payment Gateways Active:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const Text(
+                      'Payment Gateways Active:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: Colors.indigo.shade100, borderRadius: BorderRadius.circular(8)),
-                      child: const Text('UPI / Cards / COD Active', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo, fontSize: 12)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.indigo.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'UPI / Cards / COD Active',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.indigo,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('All Store Orders History:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text(
+                'All Store Orders History:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
               const SizedBox(height: 8),
               Expanded(
-                child: ListView.separated(
-                  itemCount: _orders.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final o = _orders[index];
-                    return ListTile(
-                      title: Text('Order #${o.id} - ${o.customerName}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('Method: ${o.paymentMethod} | Status: ${o.status}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                      trailing: Text('₹${o.totalAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.indigo)),
-                    );
-                  },
-                ),
+                child: _orders.isEmpty
+                    ? const Center(child: Text('No orders found.'))
+                    : ListView.separated(
+                        itemCount: _orders.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final o = _orders[index];
+
+                          return ListTile(
+                            title: Text(
+                              'Order #${o.id} - ${o.customerName}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Method: ${o.paymentMethod} | Status: ${o.status}',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: Text(
+                              '₹${o.totalAmount.toStringAsFixed(0)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.indigo,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
         ),
         actions: [
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.indigo, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               widget.onNavigateToOrders();
             },
             icon: const Icon(Icons.shopping_bag_outlined, size: 16),
             label: const Text('View All in Orders Tab'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
           ),
         ],
@@ -219,10 +445,13 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
   }
 
   void _showActiveProductsDialog(int activeCount, int totalCount) {
-    final syncPct = totalCount > 0 ? ((activeCount / totalCount) * 100).toStringAsFixed(0) : '100';
+    final syncPct = totalCount > 0
+        ? ((activeCount / totalCount) * 100).toStringAsFixed(0)
+        : '100';
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Row(
           children: [
             Icon(Icons.inventory_2_outlined, color: Color(0xFF087A35)),
@@ -246,43 +475,81 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Active Products: $activeCount / $totalCount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    Text('$syncPct% synchronized', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087A35))),
+                    Text(
+                      'Active Products: $activeCount / $totalCount',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      '$syncPct% synchronized',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF087A35),
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Product Catalog History:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text(
+                'Product Catalog History:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
               const SizedBox(height: 8),
               Expanded(
-                child: ListView.separated(
-                  itemCount: _products.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final p = _products[index];
-                    return ListTile(
-                      title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('${p.category} • Pack: ${p.packSize} • Stock: ${p.stockQuantity}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                      trailing: Text('₹${p.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF087A35))),
-                    );
-                  },
-                ),
+                child: _products.isEmpty
+                    ? const Center(child: Text('No products found.'))
+                    : ListView.separated(
+                        itemCount: _products.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final p = _products[index];
+
+                          return ListTile(
+                            title: Text(
+                              p.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${p.category} • Pack: ${p.packSize} • Stock: ${p.stockQuantity}',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: Text(
+                              '₹${p.price.toStringAsFixed(0)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF087A35),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
         ),
         actions: [
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF087A35), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF087A35),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               widget.onNavigateToProducts();
             },
             icon: const Icon(Icons.inventory_2_rounded, size: 16),
             label: const Text('Manage Products Catalog'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
           ),
         ],
@@ -293,12 +560,14 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
   void _showLowStockDialog(List<Product> lowStock) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
             Icon(Icons.warning_amber_rounded, color: Colors.amber.shade900),
             const SizedBox(width: 10),
-            const Text('Low Stock Alerts & Reorder Management'),
+            const Expanded(
+              child: Text('Low Stock Alerts & Reorder Management'),
+            ),
           ],
         ),
         content: SizedBox(
@@ -317,29 +586,73 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Low Stock Items: ${lowStock.length}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.amber.shade900)),
-                    const Text('Requires Reorder', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
+                    Text(
+                      'Low Stock Items: ${lowStock.length}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Colors.amber.shade900,
+                      ),
+                    ),
+                    const Text(
+                      'Requires Reorder',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange,
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Items needing immediate restock:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text(
+                'Items needing immediate restock:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
               const SizedBox(height: 8),
               Expanded(
                 child: lowStock.isEmpty
-                    ? const Center(child: Text('All product stocks are healthy! No low stock alerts.'))
+                    ? const Center(
+                        child: Text(
+                          'All product stocks are healthy! No low stock alerts.',
+                        ),
+                      )
                     : ListView.separated(
                         itemCount: lowStock.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final p = lowStock[index];
+
                           return ListTile(
-                            title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('${p.category} • Pack: ${p.packSize}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                            title: Text(
+                              p.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${p.category} • Pack: ${p.packSize}',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
+                            ),
                             trailing: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.red.shade100, borderRadius: BorderRadius.circular(8)),
-                              child: Text('${p.stockQuantity} left', style: TextStyle(color: Colors.red.shade800, fontWeight: FontWeight.bold)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade100,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${p.stockQuantity} left',
+                                style: TextStyle(
+                                  color: Colors.red.shade800,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           );
                         },
@@ -350,16 +663,19 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
         ),
         actions: [
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade900, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.amber.shade900,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               widget.onNavigateToProducts();
             },
             icon: const Icon(Icons.add_shopping_cart, size: 16),
             label: const Text('Restock / Manage Inventory'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
           ),
         ],
@@ -370,12 +686,15 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
   void _showOutOfStockDialog(List<Product> outOfStock) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.remove_shopping_cart_rounded, color: Colors.red.shade800),
+            Icon(
+              Icons.remove_shopping_cart_rounded,
+              color: Colors.red.shade800,
+            ),
             const SizedBox(width: 10),
-            const Text('Out of Stock Products Management'),
+            const Expanded(child: Text('Out of Stock Products Management')),
           ],
         ),
         content: SizedBox(
@@ -394,29 +713,73 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Out of Stock Items: ${outOfStock.length}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.red.shade800)),
-                    const Text('Zero Inventory', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                    Text(
+                      'Out of Stock Items: ${outOfStock.length}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
+                    const Text(
+                      'Zero Inventory',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red,
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Products currently at 0 stock:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text(
+                'Products currently at 0 stock:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
               const SizedBox(height: 8),
               Expanded(
                 child: outOfStock.isEmpty
-                    ? const Center(child: Text('Fantastic! No products are currently out of stock.'))
+                    ? const Center(
+                        child: Text(
+                          'Fantastic! No products are currently out of stock.',
+                        ),
+                      )
                     : ListView.separated(
                         itemCount: outOfStock.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final p = outOfStock[index];
+
                           return ListTile(
-                            title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('${p.category} • Pack: ${p.packSize}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                            title: Text(
+                              p.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${p.category} • Pack: ${p.packSize}',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
+                            ),
                             trailing: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.red.shade100, borderRadius: BorderRadius.circular(8)),
-                              child: const Text('0 units', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade100,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Text(
+                                '0 units',
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           );
                         },
@@ -427,16 +790,19 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
         ),
         actions: [
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade800, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade800,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               widget.onNavigateToProducts();
             },
             icon: const Icon(Icons.add_shopping_cart, size: 16),
             label: const Text('Restock / Manage Catalog'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),
           ),
         ],
@@ -449,31 +815,30 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
     const brandGreen = Color(0xFF087A35);
 
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: brandGreen),
-      );
+      return const Center(child: CircularProgressIndicator(color: brandGreen));
     }
 
-    final now = DateTime.now();
-    final todayOrders = _orders.where((o) =>
-        o.createdAt.year == now.year &&
-        o.createdAt.month == now.month &&
-        o.createdAt.day == now.day).toList();
+    final todayEarnings = _getPaidSalesForDays(1);
+    final weeklyEarnings = _getPaidSalesForDays(7);
+    final monthlyEarnings = _getPaidSalesForDays(30);
 
-    final weekAgo = now.subtract(const Duration(days: 7));
-    final weeklyOrders = _orders.where((o) => o.createdAt.isAfter(weekAgo)).toList();
+    final todayPaidOrders = _getPaidOrdersForDays(1);
+    final weeklyPaidOrders = _getPaidOrdersForDays(7);
+    final monthlyPaidOrders = _getPaidOrdersForDays(30);
 
-    final monthAgo = now.subtract(const Duration(days: 30));
-    final monthlyOrders = _orders.where((o) => o.createdAt.isAfter(monthAgo)).toList();
+    final totalProducts = _summary?.totalProducts ?? _products.length;
+    final activeProducts =
+        _summary?.activeProducts ?? _products.where((p) => p.active).length;
 
-    final double todayEarnings = todayOrders.fold(0, (sum, o) => sum + o.totalAmount);
-    final double weeklyEarnings = weeklyOrders.fold(0, (sum, o) => sum + o.totalAmount);
-    final double monthlyEarnings = monthlyOrders.fold(0, (sum, o) => sum + o.totalAmount);
+    final totalOrders = _summary?.totalOrders ?? _orders.length;
 
-    final totalProducts = _products.length;
-    final activeProducts = _products.where((p) => p.active).length;
-    final lowStockProducts = _products.where((p) => p.stockQuantity < 40 && p.stockQuantity > 0).toList();
-    final outOfStockProducts = _products.where((p) => p.stockQuantity == 0).toList();
+    final lowStockProducts = _products
+        .where((p) => p.stockQuantity < 40 && p.stockQuantity > 0)
+        .toList();
+
+    final outOfStockProducts = _products
+        .where((p) => p.stockQuantity == 0)
+        .toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(28),
@@ -496,7 +861,7 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Real-time store performance, earnings & inventory statistics.',
+                    'Real-time store performance, paid order value & inventory statistics.',
                     style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
                   ),
                 ],
@@ -510,17 +875,53 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                   foregroundColor: brandGreen,
                   elevation: 0,
                   side: const BorderSide(color: Color(0xFFD3E0D5)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
               ),
             ],
           ),
+
+          if (_dashboardError != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF3E0),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.orange.shade200),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.deepOrange,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Some dashboard data could not be loaded:\n$_dashboardError',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           const SizedBox(height: 24),
 
-          // Revenue Analytics Cards Row (Today, Weekly, Monthly)
           const Text(
-            'Earnings Summary',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF172D1E)),
+            'Paid Order Value Summary',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF172D1E),
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -529,8 +930,8 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
               final double cardWidth = constraints.maxWidth > 1100
                   ? (constraints.maxWidth - 32) / 3
                   : constraints.maxWidth > 650
-                      ? (constraints.maxWidth - 16) / 2
-                      : constraints.maxWidth;
+                  ? (constraints.maxWidth - 16) / 2
+                  : constraints.maxWidth;
 
               return Wrap(
                 spacing: 16,
@@ -538,44 +939,60 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                 children: [
                   _kpiCard(
                     width: cardWidth,
-                    title: "Today's Earnings",
+                    title: "Today's Paid Value",
                     value: '₹${todayEarnings.toStringAsFixed(0)}',
-                    trend: '${todayOrders.length} orders today',
+                    trend: '$todayPaidOrders paid orders today',
                     icon: Icons.today_rounded,
                     color: Colors.green.shade800,
                     bgAccent: const Color(0xFFE9F7EC),
-                    onTap: () => _showEarningsDialog("Today's Earnings History & Breakdown", todayOrders, todayEarnings, "Today"),
+                    onTap: () => _showPaidSalesDialog(
+                      "Today's Paid Order Value",
+                      1,
+                      'Today',
+                    ),
                   ),
                   _kpiCard(
                     width: cardWidth,
-                    title: 'Weekly Earnings',
+                    title: 'Weekly Paid Value',
                     value: '₹${weeklyEarnings.toStringAsFixed(0)}',
-                    trend: '${weeklyOrders.length} orders this week',
+                    trend: '$weeklyPaidOrders paid orders this week',
                     icon: Icons.calendar_view_week_rounded,
                     color: Colors.blue.shade800,
                     bgAccent: const Color(0xFFEBF3FC),
-                    onTap: () => _showEarningsDialog("Weekly Earnings History & Breakdown", weeklyOrders, weeklyEarnings, "Weekly"),
+                    onTap: () => _showPaidSalesDialog(
+                      'Weekly Paid Order Value',
+                      7,
+                      'Weekly',
+                    ),
                   ),
                   _kpiCard(
                     width: cardWidth,
-                    title: 'Monthly Earnings',
+                    title: '30-Day Paid Value',
                     value: '₹${monthlyEarnings.toStringAsFixed(0)}',
-                    trend: '${monthlyOrders.length} orders this month',
+                    trend: '$monthlyPaidOrders paid orders in 30 days',
                     icon: Icons.calendar_month_rounded,
                     color: Colors.teal.shade800,
                     bgAccent: const Color(0xFFE6F5F5),
-                    onTap: () => _showEarningsDialog("Monthly Earnings History & Breakdown", monthlyOrders, monthlyEarnings, "Monthly"),
+                    onTap: () => _showPaidSalesDialog(
+                      '30-Day Paid Order Value',
+                      30,
+                      'Last 30 Days',
+                    ),
                   ),
                 ],
               );
             },
           ),
+
           const SizedBox(height: 28),
 
-          // Operational Stats
           const Text(
             'Store Performance',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF172D1E)),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF172D1E),
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -584,8 +1001,8 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
               final double cardWidth = constraints.maxWidth > 1200
                   ? (constraints.maxWidth - 48) / 4
                   : constraints.maxWidth > 800
-                      ? (constraints.maxWidth - 16) / 2
-                      : constraints.maxWidth;
+                  ? (constraints.maxWidth - 16) / 2
+                  : constraints.maxWidth;
 
               return Wrap(
                 spacing: 16,
@@ -594,22 +1011,26 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                   _kpiCard(
                     width: cardWidth,
                     title: 'Total Store Orders',
-                    value: '${_orders.length}',
-                    trend: 'UPI / Cards / COD Active',
+                    value: '$totalOrders',
+                    trend: '${_summary?.pendingOrders ?? 0} pending orders',
                     icon: Icons.local_shipping_outlined,
                     color: Colors.indigo.shade700,
                     bgAccent: const Color(0xFFEEF2FF),
-                    onTap: () => _showTotalOrdersDialog(),
+                    onTap: _showTotalOrdersDialog,
                   ),
                   _kpiCard(
                     width: cardWidth,
                     title: 'Active Products',
                     value: '$activeProducts / $totalProducts',
-                    trend: '${totalProducts > 0 ? ((activeProducts / totalProducts) * 100).toStringAsFixed(0) : 100}% synchronized',
+                    trend:
+                        '${totalProducts > 0 ? ((activeProducts / totalProducts) * 100).toStringAsFixed(0) : 100}% synchronized',
                     icon: Icons.inventory_2_outlined,
                     color: Colors.teal.shade700,
                     bgAccent: const Color(0xFFE6F5F5),
-                    onTap: () => _showActiveProductsDialog(activeProducts, totalProducts),
+                    onTap: () => _showActiveProductsDialog(
+                      activeProducts,
+                      totalProducts,
+                    ),
                   ),
                   _kpiCard(
                     width: cardWidth,
@@ -635,13 +1056,17 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
               );
             },
           ),
+
           const SizedBox(height: 32),
 
-          // Lower Section: Recent Orders & Stock Alerts
           LayoutBuilder(
             builder: (context, constraints) {
               final isDesktop = constraints.maxWidth >= 950;
-              final allStockAlerts = [...outOfStockProducts, ...lowStockProducts];
+
+              final allStockAlerts = [
+                ...outOfStockProducts,
+                ...lowStockProducts,
+              ];
 
               if (isDesktop) {
                 return Row(
@@ -649,7 +1074,10 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                   children: [
                     Expanded(flex: 3, child: _recentOrdersCard(brandGreen)),
                     const SizedBox(width: 24),
-                    Expanded(flex: 2, child: _lowStockCard(allStockAlerts, brandGreen)),
+                    Expanded(
+                      flex: 2,
+                      child: _lowStockCard(allStockAlerts, brandGreen),
+                    ),
                   ],
                 );
               }
@@ -702,12 +1130,14 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade600,
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade600,
+                    ),
                   ),
                 ),
                 Container(
@@ -790,7 +1220,8 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
             ],
           ),
           const SizedBox(height: 16),
-          if (_orders.isEmpty)
+
+          if (_recentOrders.isEmpty)
             const Padding(
               padding: EdgeInsets.all(20),
               child: Center(child: Text('No recent orders found.')),
@@ -799,26 +1230,56 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowColor: WidgetStateProperty.all(const Color(0xFFF6FAF7)),
+                headingRowColor: WidgetStateProperty.all(
+                  const Color(0xFFF6FAF7),
+                ),
                 horizontalMargin: 12,
                 columnSpacing: 24,
                 columns: const [
-                  DataColumn(label: Text('Order ID', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('Customer', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('Method', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('Amount', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(
+                    label: Text(
+                      'Order ID',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Customer',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Payment Status',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Amount',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  DataColumn(
+                    label: Text(
+                      'Order Status',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
                 ],
-                rows: _orders.take(5).map((order) {
+                rows: _recentOrders.map((order) {
+                  final status = order.status.toUpperCase();
+
                   Color statusColor;
                   Color statusBg;
-                  if (order.status == 'Delivered') {
+
+                  if (status == 'DELIVERED') {
                     statusColor = Colors.green.shade800;
                     statusBg = const Color(0xFFE4F5E8);
-                  } else if (order.status == 'Processing') {
+                  } else if (status == 'PROCESSING') {
                     statusColor = Colors.blue.shade800;
                     statusBg = const Color(0xFFEBF3FC);
-                  } else if (order.status == 'Cancelled') {
+                  } else if (status == 'CANCELLED') {
                     statusColor = Colors.red.shade800;
                     statusBg = const Color(0xFFFFE8E8);
                   } else {
@@ -828,25 +1289,44 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
 
                   return DataRow(
                     cells: [
-                      DataCell(Text(order.id, style: const TextStyle(fontWeight: FontWeight.bold))),
+                      DataCell(
+                        Text(
+                          order.id,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
                       DataCell(Text(order.customerName)),
                       DataCell(
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF0F5F1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            order.paymentMethod,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            order.paymentStatus,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
-                      DataCell(Text('₹${order.totalAmount.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                      DataCell(
+                        Text(
+                          '₹${order.totalAmount.toStringAsFixed(0)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
                       DataCell(
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: statusBg,
                             borderRadius: BorderRadius.circular(12),
@@ -901,13 +1381,18 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
             ],
           ),
           const SizedBox(height: 16),
+
           if (lowStock.isEmpty)
             Padding(
               padding: const EdgeInsets.all(20),
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.check_circle_outline, color: brandGreen, size: 36),
+                    Icon(
+                      Icons.check_circle_outline,
+                      color: brandGreen,
+                      size: 36,
+                    ),
                     const SizedBox(height: 8),
                     const Text('All product stocks are healthy!'),
                   ],
@@ -919,14 +1404,19 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: lowStock.take(5).length,
-              separatorBuilder: (context, index) => const Divider(height: 16),
+              separatorBuilder: (_, __) => const Divider(height: 16),
               itemBuilder: (context, index) {
                 final product = lowStock[index];
+
                 return Row(
                   children: [
                     CircleAvatar(
                       backgroundColor: const Color(0xFFFFF3E0),
-                      child: Icon(Icons.inventory_2_outlined, color: Colors.amber.shade900, size: 18),
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        color: Colors.amber.shade900,
+                        size: 18,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -935,17 +1425,26 @@ class _OverviewDashboardState extends State<OverviewDashboard> {
                         children: [
                           Text(
                             product.name,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                           Text(
                             'Category: ${product.category} • ${product.packSize}',
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 11,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFE8E8),
                         borderRadius: BorderRadius.circular(10),

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 
@@ -10,12 +11,11 @@ class AdminLoginScreen extends StatefulWidget {
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: 'gandragopigandra123@gmail.com');
-  final _passwordController = TextEditingController(text: 'Gandra@2003');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   bool _hidePassword = true;
   bool _loading = false;
-  bool _useBackendServer = true;
   String? _errorMessage;
 
   @override
@@ -36,7 +36,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final result = await AuthService().login(
       email: _emailController.text.trim(),
       password: _passwordController.text,
-      tryBackendServerFirst: _useBackendServer,
     );
 
     if (!mounted) return;
@@ -54,14 +53,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         SnackBar(content: Text(result.message)),
       );
     }
-  }
-
-  void _fillDemoCredentials() {
-    _emailController.text = 'gandragopigandra123@gmail.com';
-    _passwordController.text = 'Gandra@2003';
-    setState(() {
-      _errorMessage = null;
-    });
   }
 
   @override
@@ -84,7 +75,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFE2EBE3)),
+                    border: Border.all(
+                      color: const Color(0xFFE2EBE3),
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: deepGreen.withValues(alpha: 0.08),
@@ -96,17 +89,19 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: desktop
                       ? Row(
-                          children: [
-                            const Expanded(child: _BrandPanel()),
-                            Expanded(child: _buildLoginForm(brandGreen)),
-                          ],
-                        )
+                    children: [
+                      const Expanded(child: _BrandPanel()),
+                      Expanded(
+                        child: _buildLoginForm(brandGreen),
+                      ),
+                    ],
+                  )
                       : Column(
-                          children: [
-                            const _BrandPanel(compact: true),
-                            _buildLoginForm(brandGreen),
-                          ],
-                        ),
+                    children: [
+                      const _BrandPanel(compact: true),
+                      _buildLoginForm(brandGreen),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -120,34 +115,23 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final apiUrl = AuthService().authApiUrl;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 48),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 40,
+        vertical: 48,
+      ),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'BACKEND SECURED LOGIN',
-                  style: TextStyle(
-                    color: brandGreen,
-                    fontSize: 11,
-                    letterSpacing: 2,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _fillDemoCredentials,
-                  icon: const Icon(Icons.bolt, size: 16),
-                  label: const Text('Fill Admin Credentials', style: TextStyle(fontSize: 12)),
-                  style: TextButton.styleFrom(
-                    foregroundColor: brandGreen,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  ),
-                ),
-              ],
+            Text(
+              'BACKEND SECURED LOGIN',
+              style: TextStyle(
+                color: brandGreen,
+                fontSize: 11,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 12),
             const Text(
@@ -176,16 +160,26 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFFFDF2F2),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFF8B4B4)),
+                  border: Border.all(
+                    color: const Color(0xFFF8B4B4),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.redAccent, size: 20),
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.redAccent,
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -196,7 +190,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
             const Text(
               'Email address',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 8),
             TextFormField(
@@ -205,19 +202,33 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               autofillHints: const [AutofillHints.username],
               decoration: const InputDecoration(
                 hintText: 'Enter admin email',
-                prefixIcon: Icon(Icons.alternate_email_rounded, size: 20),
+                prefixIcon: Icon(
+                  Icons.alternate_email_rounded,
+                  size: 20,
+                ),
               ),
               validator: (value) {
                 final email = value?.trim() ?? '';
-                if (email.isEmpty) return 'Email is required';
-                if (!email.contains('@')) return 'Enter a valid email address';
+
+                if (email.isEmpty) {
+                  return 'Email is required';
+                }
+
+                if (!email.contains('@')) {
+                  return 'Enter a valid email address';
+                }
+
                 return null;
               },
             ),
             const SizedBox(height: 20),
+
             const Text(
               'Password',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 8),
             TextFormField(
@@ -226,11 +237,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               autofillHints: const [AutofillHints.password],
               decoration: InputDecoration(
                 hintText: 'Enter password',
-                prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                prefixIcon: const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 20,
+                ),
                 suffixIcon: IconButton(
-                  tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                  tooltip: _hidePassword
+                      ? 'Show password'
+                      : 'Hide password',
                   onPressed: () {
-                    setState(() => _hidePassword = !_hidePassword);
+                    setState(() {
+                      _hidePassword = !_hidePassword;
+                    });
                   },
                   icon: Icon(
                     _hidePassword
@@ -244,24 +262,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 if (value == null || value.isEmpty) {
                   return 'Password is required';
                 }
+
                 return null;
               },
-            ),
-            const SizedBox(height: 16),
-
-            // Mode Selector Switch
-            SwitchListTile(
-              title: const Text('Real Backend Server Mode', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              subtitle: Text(
-                _useBackendServer
-                    ? 'Verify via Spring Boot POST $apiUrl'
-                    : 'Verify via registered admin credentials',
-                style: const TextStyle(fontSize: 11),
-              ),
-              value: _useBackendServer,
-              activeColor: brandGreen,
-              contentPadding: EdgeInsets.zero,
-              onChanged: (val) => setState(() => _useBackendServer = val),
             ),
             const SizedBox(height: 24),
 
@@ -279,34 +282,42 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 ),
                 child: _loading
                     ? const SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      )
+                  height: 22,
+                  width: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Colors.white,
+                  ),
+                )
                     : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Authenticate & Enter Admin Portal',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          SizedBox(width: 10),
-                          Icon(Icons.arrow_forward_rounded, size: 19),
-                        ],
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Authenticate & Enter Admin Portal',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
+                    SizedBox(width: 10),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 19,
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 20),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.lock_clock_outlined, size: 15, color: brandGreen),
+                Icon(
+                  Icons.lock_clock_outlined,
+                  size: 15,
+                  color: brandGreen,
+                ),
                 const SizedBox(width: 8),
                 const Flexible(
                   child: Text(
@@ -336,14 +347,19 @@ class _BrandPanel extends StatelessWidget {
     const brandGreen = Color(0xFF087A35);
 
     return Container(
-      constraints: BoxConstraints(minHeight: compact ? 220 : 640),
+      constraints: BoxConstraints(
+        minHeight: compact ? 220 : 640,
+      ),
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 28 : 48),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0A853C), Color(0xFF054526)],
+          colors: [
+            Color(0xFF0A853C),
+            Color(0xFF054526),
+          ],
         ),
       ),
       child: Column(
@@ -423,7 +439,10 @@ class _FeatureLine extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _FeatureLine({required this.icon, required this.text});
+  const _FeatureLine({
+    required this.icon,
+    required this.text,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -435,7 +454,11 @@ class _FeatureLine extends StatelessWidget {
             color: Colors.white.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Icon(icon, color: const Color(0xFFB9E8C8), size: 18),
+          child: Icon(
+            icon,
+            color: const Color(0xFFB9E8C8),
+            size: 18,
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
