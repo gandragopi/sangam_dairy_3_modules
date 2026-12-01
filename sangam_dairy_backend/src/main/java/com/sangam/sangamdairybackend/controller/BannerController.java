@@ -42,6 +42,28 @@ public class BannerController {
         }
         return bannerRepository.save(banner);
     }
+    @PutMapping("/{id}")
+    public ResponseEntity<Banner> updateBanner(
+            @PathVariable String id,
+            @RequestBody Banner updatedBanner) {
+
+        return bannerRepository.findById(id)
+                .map(existingBanner -> {
+                    existingBanner.setTitle(updatedBanner.getTitle());
+                    existingBanner.setSubtitle(updatedBanner.getSubtitle());
+                    existingBanner.setTag(updatedBanner.getTag());
+                    existingBanner.setImageUrl(updatedBanner.getImageUrl());
+
+                    if (updatedBanner.getActive() != null) {
+                        existingBanner.setActive(updatedBanner.getActive());
+                    }
+
+                    Banner savedBanner = bannerRepository.save(existingBanner);
+
+                    return ResponseEntity.ok(savedBanner);
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteBanner(@PathVariable String id) {

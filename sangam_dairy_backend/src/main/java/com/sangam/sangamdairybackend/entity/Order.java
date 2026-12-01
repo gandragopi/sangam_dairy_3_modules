@@ -1,3 +1,4 @@
+
 package com.sangam.sangamdairybackend.entity;
 
 import jakarta.persistence.*;
@@ -9,7 +10,8 @@ import java.time.LocalDateTime;
 public class Order {
 
     @Id
-    private String id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     private String customerName;
     private String customerPhone;
@@ -25,10 +27,7 @@ public class Order {
     }
 
     @PrePersist
-    public void ensureIdAndCreatedAt() {
-        if (this.id == null || this.id.trim().isEmpty()) {
-            this.id = "ORD-" + System.currentTimeMillis();
-        }
+    public void ensureCreatedAt() {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
@@ -40,11 +39,11 @@ public class Order {
         }
     }
 
-    public String getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(String id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
@@ -121,6 +120,7 @@ public class Order {
     }
 
     // Helper compatibility methods
+
     public String getPhone() {
         return customerPhone;
     }
@@ -138,7 +138,10 @@ public class Order {
     }
 
     public String getOrderKey() {
-        return customerPhone != null ? customerPhone : id;
+        if (customerPhone != null) {
+            return customerPhone;
+        }
+        return id != null ? id.toString() : null;
     }
 
     public void setOrderKey(String orderKey) {

@@ -29,8 +29,6 @@ public class ProductDataLoader implements CommandLineRunner {
     @Transactional
     public void run(String... args) throws Exception {
 
-        // 1. Cleanup any existing duplicate products in DB
-        cleanupDuplicateProducts();
 
         // 2. Load products from products.json if missing
         ClassPathResource resource =
@@ -61,8 +59,11 @@ public class ProductDataLoader implements CommandLineRunner {
                     continue;
                 }
 
-                // Check by name (case-insensitive) to avoid duplicates if category was updated in Admin Portal
-                if (productRepository.existsByNameIgnoreCase(name.trim())) {
+                // Avoid duplicate products with the same name, category and pack size
+                String packSize = text(item, "packSize");
+
+                if (productRepository.existsByNameIgnoreCaseAndCategoryIgnoreCaseAndPackSizeIgnoreCase(
+                        name.trim(), category.trim(), packSize == null ? "" : packSize.trim())) {
                     skipped++;
                     continue;
                 }
@@ -104,28 +105,6 @@ public class ProductDataLoader implements CommandLineRunner {
         }
     }
 
-    private void cleanupDuplicateProducts() {
-        List<Product> allProducts = productRepository.findAll();
-        Set<String> seenNames = new HashSet<>();
-        List<Product> duplicatesToRemove = new ArrayList<>();
-
-        for (Product p : allProducts) {
-            if (p.getName() == null || p.getName().trim().isEmpty()) {
-                continue;
-            }
-            String key = p.getName().trim().toLowerCase();
-            if (seenNames.contains(key)) {
-                duplicatesToRemove.add(p);
-            } else {
-                seenNames.add(key);
-            }
-        }
-
-        if (!duplicatesToRemove.isEmpty()) {
-            productRepository.deleteAll(duplicatesToRemove);
-            System.out.println("Cleaned up " + duplicatesToRemove.size() + " duplicate products from database.");
-        }
-    }
 
     private String text(JsonNode node, String field) {
         JsonNode value = node.get(field);
