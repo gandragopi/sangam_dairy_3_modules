@@ -72,7 +72,7 @@ class _ProductDetailsScreenState
         if (productName.isNotEmpty) {
           final allProducts = await ProductApiService.getProducts();
           final match = allProducts.firstWhere(
-            (p) => p['name']?.toString().trim().toLowerCase() == productName.toLowerCase(),
+                (p) => p['name']?.toString().trim().toLowerCase() == productName.toLowerCase(),
             orElse: () => widget.product,
           );
           updated = match;
@@ -1185,24 +1185,24 @@ class _ProductDetailsScreenState
             ),
             icon: cartLoading
                 ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
-                    ),
-                  )
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: Colors.white,
+              ),
+            )
                 : Icon(
-                    isProductActive
-                        ? Icons.shopping_bag_outlined
-                        : Icons.block_outlined,
-                  ),
+              isProductActive
+                  ? Icons.shopping_bag_outlined
+                  : Icons.block_outlined,
+            ),
             label: Text(
               cartLoading
                   ? 'Adding...'
                   : (!isProductActive
-                      ? 'Currently Inactive'
-                      : 'Add to Cart'),
+                  ? 'Currently Inactive'
+                  : 'Add to Cart'),
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -1381,17 +1381,18 @@ class _ProductDetailsScreenState
       backgroundColor: cream,
 
       appBar: AppBar(
-        backgroundColor: cream,
+        backgroundColor: const Color(0xFFF1E8FA),
+        foregroundColor: const Color(0xFF4B3864),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        toolbarHeight: 72,
 
         leading: IconButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
+          onPressed: () => Navigator.pop(context),
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: darkGreen,
+            color: Color(0xFF4B3864),
             size: 20,
           ),
         ),
@@ -1399,39 +1400,55 @@ class _ProductDetailsScreenState
         title: const Text(
           'Product Details',
           style: TextStyle(
-            color: darkGreen,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
+            color: Color(0xFF4B3864),
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
           ),
         ),
 
-        centerTitle: false,
-
         actions: [
           Padding(
-            padding: const EdgeInsets.only(
-              right: 12,
-            ),
+            padding: const EdgeInsets.only(right: 8),
             child: IconButton(
               onPressed: _toggleWishlist,
               icon: wishlistLoading
                   ? const SizedBox(
                 width: 20,
                 height: 20,
-                child:
-                CircularProgressIndicator(
+                child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: primaryGreen,
+                  color: Color(0xFF4B3864),
                 ),
               )
                   : Icon(
                 isWishlisted
                     ? Icons.favorite_rounded
-                    : Icons
-                    .favorite_border_rounded,
+                    : Icons.favorite_border_rounded,
                 color: isWishlisted
                     ? Colors.red
-                    : darkGreen,
+                    : const Color(0xFF4B3864),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Image.asset(
+                'assets/images/sangam_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.local_drink_rounded,
+                    color: Color(0xFF4B3864),
+                  );
+                },
               ),
             ),
           ),

@@ -1,5 +1,7 @@
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/auth_api_service.dart';
 
 import '../home/home_screen.dart';
 
@@ -7,10 +9,10 @@ import '../home/home_screen.dart';
 // GLOBAL COLORS
 // ============================================================
 
-const Color primaryGreen = Color(0xFF087A35);
-const Color darkGreen = Color(0xFF173B20);
-const Color lightGreen = Color(0xFFE8F5E9);
-const Color cream = Color(0xFFFFFCF5);
+const Color primaryGreen = Color(0xFF0866D5);
+const Color darkGreen = Color(0xFF123B82);
+const Color lightGreen = Color(0xFFEAF4FF);
+const Color cream = Color(0xFFEAF6FF);
 const Color orange = Color(0xFFFFA916);
 const Color textGrey = Color(0xFF69736B);
 
@@ -53,6 +55,9 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _passwordController =
   TextEditingController();
 
+  final TextEditingController _confirmPasswordController =
+  TextEditingController();
+
   // ============================================================
   // FOCUS NODES
   // ============================================================
@@ -65,11 +70,15 @@ class _SignupScreenState extends State<SignupScreen> {
 
   final FocusNode _passwordFocusNode = FocusNode();
 
+  final FocusNode _confirmPasswordFocusNode = FocusNode();
+
   // ============================================================
   // STATE
   // ============================================================
 
   bool _obscurePassword = true;
+
+  bool _obscureConfirmPassword = true;
 
   bool _isLoading = false;
 
@@ -77,6 +86,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   // ============================================================
   // INIT
+
   // ============================================================
 
   @override
@@ -192,11 +202,13 @@ class _SignupScreenState extends State<SignupScreen> {
     _emailController.dispose();
     _mobileController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
 
     _nameFocusNode.dispose();
     _emailFocusNode.dispose();
     _mobileFocusNode.dispose();
     _passwordFocusNode.dispose();
+    _confirmPasswordFocusNode.dispose();
 
     super.dispose();
   }
@@ -221,215 +233,129 @@ class _SignupScreenState extends State<SignupScreen> {
     FocusScope.of(context).unfocus();
 
     final String name = _nameController.text.trim();
-
     final String email = _emailController.text.trim();
-
     final String mobile = _mobileController.text.trim();
-
     final String password = _passwordController.text;
 
-    // ------------------------------------------------------------
-    // NAME VALIDATION
-    // ------------------------------------------------------------
-
     if (name.isEmpty) {
-      _showMessage(
-        'Please enter your full name.',
-      );
-
+      _showMessage('Please enter your full name.');
       _nameFocusNode.requestFocus();
-
       return;
     }
 
-    // ------------------------------------------------------------
-    // EMAIL VALIDATION
-    // ------------------------------------------------------------
-
     if (email.isEmpty) {
-      _showMessage(
-        'Please enter your email address.',
-      );
-
+      _showMessage('Please enter your email address.');
       _emailFocusNode.requestFocus();
-
       return;
     }
 
     if (!_isValidEmail(email)) {
-      _showMessage(
-        'Please enter a valid email address.',
-      );
-
+      _showMessage('Please enter a valid email address.');
       _emailFocusNode.requestFocus();
-
       return;
     }
 
-    // ------------------------------------------------------------
-    // MOBILE VALIDATION
-    // ------------------------------------------------------------
-
     if (mobile.isEmpty) {
-      _showMessage(
-        'Please enter your mobile number.',
-      );
-
+      _showMessage('Please enter your mobile number.');
       _mobileFocusNode.requestFocus();
-
       return;
     }
 
     if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
-      _showMessage(
-        'Please enter a valid 10-digit mobile number.',
-      );
-
+      _showMessage('Please enter a valid 10-digit mobile number.');
       _mobileFocusNode.requestFocus();
-
       return;
     }
 
-    // ------------------------------------------------------------
-    // PASSWORD VALIDATION
-    // ------------------------------------------------------------
-
     if (password.isEmpty) {
-      _showMessage(
-        'Please create a password.',
-      );
-
+      _showMessage('Please create a password.');
       _passwordFocusNode.requestFocus();
-
       return;
     }
 
     if (password.length < 6) {
-      _showMessage(
-        'Password must contain at least 6 characters.',
-      );
-
+      _showMessage('Password must contain at least 6 characters.');
       _passwordFocusNode.requestFocus();
-
       return;
     }
 
-    // ------------------------------------------------------------
-    // TERMS VALIDATION
-    // ------------------------------------------------------------
+    if (_confirmPasswordController.text.isEmpty) {
+      _showMessage('Please confirm your password.');
+      _confirmPasswordFocusNode.requestFocus();
+      return;
+    }
+
+    if (password != _confirmPasswordController.text) {
+      _showMessage('Password and confirm password do not match.');
+      _confirmPasswordFocusNode.requestFocus();
+      return;
+    }
 
     if (!_acceptedTerms) {
-      _showMessage(
-        'Please accept the Terms & Conditions to continue.',
-      );
-
+      _showMessage('Please accept the Terms & Conditions to continue.');
       return;
     }
-
-    // ------------------------------------------------------------
-    // LOADING
-    // ------------------------------------------------------------
 
     setState(() {
       _isLoading = true;
     });
 
-    // ------------------------------------------------------------
-    // SAVE ACCOUNT LOCALLY
-    // ------------------------------------------------------------
-
     try {
+      // First save the customer in the Spring Boot database.
+      await AuthApiService.registerCustomer(
+        name: name,
+        email: email,
+        phone: mobile,
+        password: password,
+      );
+
+      // Keep local values for the existing same-browser app flow.
       final SharedPreferences prefs =
       await SharedPreferences.getInstance();
 
-      await prefs.setString(
-        'sangam_signup_name',
-        name,
-      );
+      await prefs.setString('sangam_signup_name', name);
+      await prefs.setString('sangam_signup_email', email);
+      await prefs.setString('sangam_signup_mobile', mobile);
+      await prefs.setString('sangam_signup_password', password);
+      await prefs.setBool('sangam_account_created', true);
+      await prefs.setString('sangam_customer_mobile', mobile);
+      await prefs.setBool('sangam_profile_completed', false);
 
-      await prefs.setString(
-        'sangam_customer_name',
-        name,
-      );
+      // Save customer details used by the profile and customer screens.
+      await prefs.setString('sangam_customer_name', name);
+      await prefs.setString('sangam_customer_email', email);
 
-      await prefs.setString(
-        'sangam_signup_email',
-        email,
-      );
-
-      await prefs.setString(
-        'sangam_customer_email',
-        email,
-      );
-
-      await prefs.setString(
-        'sangam_signup_mobile',
-        mobile,
-      );
-
-      await prefs.setString(
-        'sangam_signup_password',
-        password,
-      );
-
-      await prefs.setBool(
-        'sangam_account_created',
-        true,
-      );
-
-      await prefs.setString(
-        'sangam_customer_mobile',
-        mobile,
-      );
-
-      await prefs.setBool(
-        'sangam_profile_completed',
-        false,
-      );
-
+      // Allow the registration success state to settle before navigation.
       await Future<void>.delayed(
         const Duration(milliseconds: 700),
       );
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
         _isLoading = false;
       });
 
-      _showMessage(
-        'Account created successfully!',
-        success: true,
-      );
+      _showMessage('Account created successfully!', success: true);
 
-      await Future<void>.delayed(
-        const Duration(milliseconds: 500),
-      );
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
 
-      if (!mounted) {
-        return;
-      }
-
+      // Preserve the existing Register -> Home navigation.
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
+        MaterialPageRoute<void>(
           builder: (_) => const HomeScreen(),
         ),
             (route) => false,
       );
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
+    } catch (e) {
+      if (!mounted) return;
 
       setState(() {
         _isLoading = false;
       });
 
-      _showMessage(
-        'Unable to create account. Please try again.',
-      );
+      _showMessage(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -508,214 +434,196 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  // ============================================================
-  // DESKTOP LAYOUT
-  // ============================================================
-
-  Widget _buildDesktopLayout() {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Container(
-          width: 1180,
-          constraints: const BoxConstraints(
-            minHeight: 700,
-          ),
-          decoration: BoxDecoration(
-            color: cream,
-            borderRadius: BorderRadius.circular(30),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: 0.08,
-                ),
-                blurRadius: 35,
-                offset: const Offset(0, 16),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              42,
-              30,
-              42,
-              36,
-            ),
-            child: _buildDesktopContent(),
-          ),
-        ),
-      ),
-    );
-  }
 
   // ============================================================
-  // DESKTOP CONTENT
+  // REGISTRATION BACKGROUND + RESPONSIVE LAYOUT (UI ONLY)
   // ============================================================
 
-  Widget _buildDesktopContent() {
-    return Column(
-      crossAxisAlignment:
-      CrossAxisAlignment.start,
+  Widget _buildDairyScenery({required Widget child}) {
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        Center(
-          child: _buildLogo(
-            size: 92,
+        Positioned.fill(
+          child: Image.asset(
+            'assets/images/sangam_farm.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (context, error, stackTrace) => const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFB8E2FF),
+                    Color(0xFFEAF6FF),
+                    Color(0xFF9BCF83),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-
-        const SizedBox(height: 24),
-
-        const Text(
-          'Create your account',
-          style: TextStyle(
-            color: darkGreen,
-            fontSize: 30,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.5,
+        Positioned.fill(
+          child: ColoredBox(
+            color: Color(0x26051D3D),
           ),
         ),
-
-        const SizedBox(height: 6),
-
-        const Text(
-          'Join Sangam Dairy and enjoy fresh products every day.',
-          style: TextStyle(
-            color: Colors.black54,
-            fontSize: 14,
-          ),
-        ),
-
-        const SizedBox(height: 28),
-
-        _buildNameField(),
-
-        const SizedBox(height: 20),
-
-        _buildEmailField(),
-
-        const SizedBox(height: 20),
-
-        _buildMobileField(),
-
-        const SizedBox(height: 20),
-
-        _buildPasswordField(),
-
-        const SizedBox(height: 10),
-
-        _buildPasswordStrength(),
-
-        const SizedBox(height: 22),
-
-        _buildTerms(),
-
-        const SizedBox(height: 20),
-
-        _buildSignupButton(),
-
-        const SizedBox(height: 18),
-
-        _buildBackToLogin(),
-
-        const SizedBox(height: 30),
-
-        _buildTrustRow(),
+        child,
       ],
     );
   }
 
-  // ============================================================
-  // MOBILE LAYOUT
-  // ============================================================
+  // Same centered-card layout style as the Sangam Dairy Login screen.
+  // Only presentation is changed; all signup handlers remain untouched.
+  Widget _buildDesktopLayout() {
+    return _buildDairyScenery(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 470),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(30, 22, 30, 22),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFEFC),
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(
+                  color: const Color(0xFFE5EDF8),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF102C50).withValues(alpha: 0.20),
+                    blurRadius: 34,
+                    offset: const Offset(0, 16),
+                  ),
+                ],
+              ),
+              child: _buildDesktopContent(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopContent() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(child: _buildLogo(size: 62)),
+        const SizedBox(height: 9),
+        const Text(
+          'Create Your Account',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Color(0xFF123B82),
+            fontSize: 25,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: 5),
+        const Text(
+          'Join Sangam Dairy for fresh & pure dairy products',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Color(0xFF68778D),
+            fontSize: 12,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 18),
+        _buildNameField(),
+        const SizedBox(height: 10),
+        _buildEmailField(),
+        const SizedBox(height: 10),
+        _buildMobileField(),
+        const SizedBox(height: 10),
+        _buildPasswordField(),
+        const SizedBox(height: 10),
+        _buildConfirmPasswordField(),
+        const SizedBox(height: 7),
+        _buildPasswordStrength(),
+        const SizedBox(height: 9),
+        _buildTerms(),
+        const SizedBox(height: 13),
+        _buildSignupButton(),
+        const SizedBox(height: 12),
+        _buildBackToLogin(),
+      ],
+    );
+  }
 
   Widget _buildMobileLayout() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        18,
-        12,
-        18,
-        28,
-      ),
-      child: Column(
-        crossAxisAlignment:
-        CrossAxisAlignment.start,
-        children: [
-          IconButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-            icon: const Icon(
-              Icons.arrow_back_rounded,
-              color: darkGreen,
+    return _buildDairyScenery(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 470),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFEFC),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0xFFE5EDF8)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF102C50).withValues(alpha: 0.18),
+                    blurRadius: 26,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: _buildLogo(size: 62)),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Create Your Account',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF123B82),
+                      fontSize: 23,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Join Sangam Dairy for fresh & pure dairy products',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF68778D),
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 17),
+                  _buildNameField(),
+                  const SizedBox(height: 10),
+                  _buildEmailField(),
+                  const SizedBox(height: 10),
+                  _buildMobileField(),
+                  const SizedBox(height: 10),
+                  _buildPasswordField(),
+                  const SizedBox(height: 10),
+                  _buildConfirmPasswordField(),
+                  const SizedBox(height: 7),
+                  _buildPasswordStrength(),
+                  const SizedBox(height: 9),
+                  _buildTerms(),
+                  const SizedBox(height: 13),
+                  _buildSignupButton(),
+                  const SizedBox(height: 12),
+                  _buildBackToLogin(),
+                ],
+              ),
             ),
           ),
-
-          const SizedBox(height: 4),
-
-          Center(
-            child: _buildLogo(
-              size: 82,
-            ),
-          ),
-
-          const SizedBox(height: 22),
-
-          const Text(
-            'Create your account',
-            style: TextStyle(
-              color: darkGreen,
-              fontSize: 28,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-
-          const SizedBox(height: 6),
-
-          const Text(
-            'Join Sangam Dairy and enjoy fresh products every day.',
-            style: TextStyle(
-              color: Colors.black54,
-              fontSize: 13.5,
-              height: 1.4,
-            ),
-          ),
-
-          const SizedBox(height: 28),
-
-          _buildNameField(),
-
-          const SizedBox(height: 18),
-
-          _buildEmailField(),
-
-          const SizedBox(height: 18),
-
-          _buildMobileField(),
-
-          const SizedBox(height: 18),
-
-          _buildPasswordField(),
-
-          const SizedBox(height: 10),
-
-          _buildPasswordStrength(),
-
-          const SizedBox(height: 22),
-
-          _buildTerms(),
-
-          const SizedBox(height: 20),
-
-          _buildSignupButton(),
-
-          const SizedBox(height: 18),
-
-          _buildBackToLogin(),
-
-          const SizedBox(height: 28),
-
-          _buildTrustRow(),
-        ],
+        ),
       ),
     );
   }
@@ -724,52 +632,74 @@ class _SignupScreenState extends State<SignupScreen> {
   // LOGO
   // ============================================================
 
-  Widget _buildLogo({
-    required double size,
-  }) {
-    return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: const Color(0xFFD8E9DD),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: primaryGreen.withValues(
-              alpha: 0.10,
-            ),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
-        child: Image.asset(
-          sangamLogo,
-          fit: BoxFit.contain,
-          errorBuilder: (
-              BuildContext context,
-              Object error,
-              StackTrace? stackTrace,
-              ) {
-            return Container(
-              color: lightGreen,
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.image_not_supported_outlined,
-                color: primaryGreen,
-                size: 38,
+  Widget _buildLogo({required double size}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: primaryGreen,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 14,
+                offset: const Offset(0, 7),
               ),
-            );
-          },
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: Image.asset(
+              sangamLogo,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.water_drop_rounded,
+                color: Colors.white,
+                size: 34,
+              ),
+            ),
+          ),
         ),
-      ),
+        const SizedBox(width: 14),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Text(
+              'SANGAM',
+              style: TextStyle(
+                color: Color(0xFF173B68),
+                fontSize: 23,
+                letterSpacing: 1.3,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            Text(
+              'DAIRY',
+              style: TextStyle(
+                color: Color(0xFF0875D1),
+                fontSize: 10,
+                letterSpacing: 3.2,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: 3),
+            Text(
+              'FARM FRESH. PURE ALWAYS.',
+              style: TextStyle(
+                color: Color(0xFF0875D1),
+                fontSize: 7,
+                letterSpacing: 0.4,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -825,7 +755,6 @@ class _SignupScreenState extends State<SignupScreen> {
       keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.next,
       maxLength: 10,
-      prefixText: '+91',
       onSubmitted: (_) {
         _passwordFocusNode.requestFocus();
       },
@@ -848,7 +777,10 @@ class _SignupScreenState extends State<SignupScreen> {
       icon: Icons.lock_outline_rounded,
       obscureText: _obscurePassword,
       keyboardType: TextInputType.visiblePassword,
-      textInputAction: TextInputAction.done,
+      textInputAction: TextInputAction.next,
+      onSubmitted: (_) {
+        _confirmPasswordFocusNode.requestFocus();
+      },
       focused: hasPassword,
       suffixIcon: IconButton(
         tooltip: _obscurePassword
@@ -872,6 +804,44 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   // ============================================================
+  // CONFIRM PASSWORD FIELD
+  // ============================================================
+
+  Widget _buildConfirmPasswordField() {
+    return _buildTextField(
+      controller: _confirmPasswordController,
+      focusNode: _confirmPasswordFocusNode,
+      label: 'Confirm password',
+      hint: 'Re-enter your password',
+      icon: Icons.lock_outline_rounded,
+      obscureText: _obscureConfirmPassword,
+      keyboardType: TextInputType.visiblePassword,
+      textInputAction: TextInputAction.done,
+      suffixIcon: IconButton(
+        tooltip: _obscureConfirmPassword
+            ? 'Show confirm password'
+            : 'Hide confirm password',
+        onPressed: () {
+          setState(() {
+            _obscureConfirmPassword =
+            !_obscureConfirmPassword;
+          });
+        },
+        icon: Icon(
+          _obscureConfirmPassword
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
+          color: Colors.grey.shade500,
+          size: 23,
+        ),
+      ),
+      onSubmitted: (_) {
+        _signup();
+      },
+    );
+  }
+
+  // ============================================================
   // COMMON TEXT FIELD
   // ============================================================
 
@@ -890,113 +860,74 @@ class _SignupScreenState extends State<SignupScreen> {
     bool focused = false,
     void Function(String)? onSubmitted,
   }) {
-    return Column(
-      crossAxisAlignment:
-      CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: darkGreen,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-          ),
+    return SizedBox(
+      height: 52,
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        obscureText: obscureText,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        maxLength: maxLength,
+        onSubmitted: onSubmitted,
+        style: const TextStyle(
+          color: Color(0xFF26364D),
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
         ),
-
-        const SizedBox(height: 9),
-
-        Container(
-          height: 64,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius:
-            BorderRadius.circular(18),
-            border: Border.all(
-              color: focused
-                  ? primaryGreen
-                  : const Color(0xFFE0E7E1),
-              width: focused ? 2 : 1,
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: const TextStyle(
+            color: Color(0xFF98A3B3),
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+          counterText: '',
+          filled: true,
+          fillColor: const Color(0xFFFFFFFF),
+          prefixIcon: Icon(
+            icon,
+            color: const Color(0xFF0874D1),
+            size: 18,
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 38,
+            minHeight: 40,
+          ),
+          prefixText: prefixText == null ? null : '$prefixText ',
+          prefixStyle: const TextStyle(
+            color: Color(0xFF26364D),
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+          suffixIcon: suffixIcon,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 14,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(
+              color: Color(0xFFD8E3F1),
+              width: 1.1,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: 0.025,
-                ),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
-          child: Row(
-            children: [
-              const SizedBox(width: 17),
-
-              Icon(
-                icon,
-                color: primaryGreen,
-                size: 23,
-              ),
-
-              const SizedBox(width: 14),
-
-              if (prefixText != null) ...[
-                Text(
-                  prefixText,
-                  style: const TextStyle(
-                    color: darkGreen,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-
-                Container(
-                  height: 32,
-                  width: 1,
-                  margin:
-                  const EdgeInsets.symmetric(
-                    horizontal: 14,
-                  ),
-                  color:
-                  const Color(0xFFE2E7E3),
-                ),
-              ],
-
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  obscureText: obscureText,
-                  keyboardType: keyboardType,
-                  textInputAction: textInputAction,
-                  maxLength: maxLength,
-                  onSubmitted: onSubmitted,
-                  style: const TextStyle(
-                    color: darkGreen,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    hintStyle:
-                    const TextStyle(
-                      color: Color(0xFFB8BDBA),
-                      fontSize: 14,
-                      fontWeight:
-                      FontWeight.w500,
-                    ),
-                    border: InputBorder.none,
-                    counterText: '',
-                    isCollapsed: true,
-                  ),
-                ),
-              ),
-
-              ?suffixIcon,
-              const SizedBox(width: 10),
-            ],
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(
+              color: Color(0xFFD8E3F1),
+              width: 1.1,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: const BorderSide(
+              color: Color(0xFF0874D1),
+              width: 1.6,
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -1092,7 +1023,7 @@ class _SignupScreenState extends State<SignupScreen> {
           height: 24,
           child: Checkbox(
             value: _acceptedTerms,
-            activeColor: primaryGreen,
+            activeColor: const Color(0xFF0866D5),
             checkColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius:
@@ -1171,52 +1102,28 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _buildSignupButton() {
     return SizedBox(
       width: double.infinity,
-      height: 56,
+      height: 58,
       child: ElevatedButton(
-        onPressed:
-        _isLoading ? null : _signup,
+        onPressed: _isLoading ? null : _signup,
         style: ElevatedButton.styleFrom(
-          backgroundColor: primaryGreen,
-          disabledBackgroundColor:
-          primaryGreen.withValues(
-            alpha: 0.55,
-          ),
+          backgroundColor: const Color(0xFF0866D5),
+          disabledBackgroundColor: const Color(0xFF86B8F0),
           foregroundColor: Colors.white,
-          elevation: 0,
+          elevation: 2,
+          shadowColor: const Color(0xFF0866D5).withValues(alpha: 0.25),
           shape: RoundedRectangleBorder(
-            borderRadius:
-            BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(30),
           ),
         ),
         child: _isLoading
             ? const SizedBox(
           width: 23,
           height: 23,
-          child:
-          CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: Colors.white,
-          ),
+          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
         )
-            : const Row(
-          mainAxisAlignment:
-          MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons
-                  .person_add_alt_1_rounded,
-              size: 21,
-            ),
-            SizedBox(width: 9),
-            Text(
-              'Create Account',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight:
-                FontWeight.w900,
-              ),
-            ),
-          ],
+            : const Text(
+          'Register',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
         ),
       ),
     );
@@ -1407,6 +1314,44 @@ class _SignupScreenState extends State<SignupScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+// ================================================================
+// FARM PANEL FEATURE (UI ONLY)
+// ================================================================
+
+class _FarmFeature extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  const _FarmFeature({required this.icon, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 19),
+          const SizedBox(width: 7),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

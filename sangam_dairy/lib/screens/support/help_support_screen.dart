@@ -14,10 +14,10 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   // COLORS
   // ============================================================
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+  static const Color primaryGreen = Color(0xFF7863A6);
+  static const Color darkGreen = Color(0xFF29334D);
+  static const Color lightGreen = Color(0xFFF0ECF7);
+  static const Color pageBackground = Color(0xFFFAF9FC);
 
   // ============================================================
   // SUPPORT CONTACT DETAILS
@@ -416,8 +416,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
           colors: [
-            Color(0xFF075C2A),
-            Color(0xFF087A35),
+            Color(0xFF8D7AB5),
+            Color(0xFF7863A6),
           ],
         ),
         borderRadius: BorderRadius.circular(24),
@@ -584,17 +584,38 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     return Scaffold(
       backgroundColor: pageBackground,
       appBar: AppBar(
-        backgroundColor: darkGreen,
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFEDE7F6),
+        foregroundColor: const Color(0xFF29334D),
         elevation: 0,
         centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: const Text(
           'Help & Support',
           style: TextStyle(
-            fontSize: 20,
+            color: Color(0xFF29334D),
+            fontSize: 19,
             fontWeight: FontWeight.w900,
           ),
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Image.asset(
+              'assets/images/sangam_logo.png',
+              width: 38,
+              height: 38,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.local_drink_rounded,
+                color: Color(0xFF7863A6),
+                size: 27,
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(

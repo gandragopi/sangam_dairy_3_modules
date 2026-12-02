@@ -1,9 +1,15 @@
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'otp_screen.dart';
 import '../../services/auth_api_service.dart';
 import 'signup_screen.dart';
 import '../home/home_screen.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_web/web_only.dart' as google_web;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,11 +23,11 @@ class _LoginScreenState extends State<LoginScreen> {
   // COLORS
   // ============================================================
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFEAF6EE);
-  static const Color cream = Color(0xFFFFFCF5);
-  static const Color orange = Color(0xFFFFAA16);
+  static const Color primaryGreen = Color(0xFF0875D1);
+  static const Color darkGreen = Color(0xFF173B68);
+  static const Color lightGreen = Color(0xFFEAF4FF);
+  static const Color cream = Color(0xFFFFFFFF);
+  static const Color orange = Color(0xFFFFB52E);
 
   // ============================================================
   // CONTROLLERS
@@ -59,9 +65,30 @@ class _LoginScreenState extends State<LoginScreen> {
   // ============================================================
   // DISPOSE
   // ============================================================
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleAuthSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _googleAuthSubscription =
+        GoogleSignIn.instance.authenticationEvents.listen(
+              (event) {
+            if (event is GoogleSignInAuthenticationEventSignIn) {
+              _handleGoogleSignIn(event.user);
+            }
+          },
+          onError: (Object error) {
+            if (!mounted) return;
+            setState(() => _isGoogleLoading = false);
+            _showMessage('Google sign-in failed: $error');
+          },
+        );
+  }
 
   @override
   void dispose() {
+    _googleAuthSubscription?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     _mobileController.dispose();
@@ -123,18 +150,18 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
 
+      // Only registered credentials are accepted. No default credentials.
       final savedMobile = prefs.getString('sangam_signup_mobile');
       final savedPassword = prefs.getString('sangam_signup_password');
 
-      // If registered credentials exist, verify against them
-      if (savedMobile != null && savedPassword != null) {
-        if (mobile != savedMobile || password != savedPassword) {
-          throw Exception('Invalid mobile number or password. Please check your credentials.');
-        }
-      } else {
-        // First login: save entered credentials locally
-        await prefs.setString('sangam_signup_mobile', mobile);
-        await prefs.setString('sangam_signup_password', password);
+      if (savedMobile == null || savedPassword == null) {
+        throw Exception('Please register your account first.');
+      }
+
+      if (mobile != savedMobile || password != savedPassword) {
+        throw Exception(
+          'Invalid mobile number or password. Please check your credentials.',
+        );
       }
 
       await prefs.setBool('sangam_is_logged_in', true);
@@ -150,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _isLoading = false);
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-        (route) => false,
+            (route) => false,
       );
     } catch (error) {
       if (!mounted) return;
@@ -254,34 +281,148 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<String?> _askForPhoneNumber() async {
+    final controller = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Mobile number required'),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: controller,
+              keyboardType: TextInputType.phone,
+              maxLength: 10,
+              decoration: const InputDecoration(
+                labelText: '10-digit mobile number',
+                prefixText: '+91 ',
+                counterText: '',
+              ),
+              validator: (value) {
+                if (value == null ||
+                    !RegExp(r'^[0-9]{10}$').hasMatch(value.trim())) {
+                  return 'Enter a valid 10-digit mobile number';
+                }
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(dialogContext, controller.text.trim());
+                }
+              },
+              child: const Text('Continue'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _handleGoogleSignIn(GoogleSignInAccount user) async {
+    if (_isLoading) return;
+
+    try {
+      final String? idToken = user.authentication.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception(
+          'Google ID token not received. Check your Web Client ID configuration.',
+        );
+      }
+
+      var response = await AuthApiService.googleLogin(idToken: idToken);
+
+      if (!mounted) return;
+
+      if (response['needsPhone'] == true) {
+        final phone = await _askForPhoneNumber();
+        if (phone == null) {
+          _showMessage('Mobile number is required to create your account.');
+          return;
+        }
+
+        response = await AuthApiService.googleLogin(
+          idToken: idToken,
+          phone: phone,
+        );
+      }
+
+      if (response['success'] != true) {
+        throw Exception(
+          response['message']?.toString() ?? 'Google login failed.',
+        );
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('sangam_is_logged_in', true);
+
+      final phone = response['phone']?.toString();
+      if (phone != null && phone.isNotEmpty) {
+        await prefs.setString('sangam_customer_mobile', phone);
+      }
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => const HomeScreen(),
+        ),
+            (route) => false,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _isGoogleLoading = false);
+      }
+    }
+  }
+
   // ============================================================
   // GOOGLE LOGIN
   // ============================================================
 
   Future<void> _googleLogin() async {
-    if (_isLoading ||
-        _isGoogleLoading ||
-        _isAppleLoading) {
+    if (_isLoading || _isGoogleLoading || _isAppleLoading) {
       return;
     }
 
-    setState(() {
-      _isGoogleLoading = true;
-    });
+    if (kIsWeb) {
+      // On web, Google requires its own rendered sign-in button.
+      return;
+    }
 
-    await Future<void>.delayed(
-      const Duration(milliseconds: 700),
-    );
+    if (!GoogleSignIn.instance.supportsAuthenticate()) {
+      _showMessage('Google sign-in is not supported on this device.');
+      return;
+    }
 
-    if (!mounted) return;
+    setState(() => _isGoogleLoading = true);
 
-    setState(() {
-      _isGoogleLoading = false;
-    });
-
-    _showMessage(
-      'Google login will be connected later.',
-    );
+    try {
+      await GoogleSignIn.instance.authenticate();
+      // The authenticationEvents listener calls _handleGoogleSignIn.
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isGoogleLoading = false);
+      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   // ============================================================
@@ -506,36 +647,53 @@ class _LoginScreenState extends State<LoginScreen> {
   // ============================================================
 
   Widget _buildDesktopLayout() {
-    return Center(
-      child: Container(
-        width: 1100,
-        height: 720,
-        margin: const EdgeInsets.all(20),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: cream,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 35,
-              offset: const Offset(0, 18),
-            ),
-          ],
+    final size = MediaQuery.of(context).size;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'assets/images/sangam_farm.png',
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFDCEEFF)),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 47,
-              child: _buildBrandPanel(),
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                const Color(0xFF173B68).withValues(alpha: 0.08),
+                const Color(0xFF173B68).withValues(alpha: 0.25),
+              ],
             ),
-            Expanded(
-              flex: 53,
+          ),
+        ),
+        Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 410,
+              maxHeight: size.height - 24,
+            ),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFEFC),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF173B68).withValues(alpha: 0.18),
+                    blurRadius: 32,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
               child: _buildLoginPanel(),
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -693,8 +851,8 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAEFEA),
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFEAF2FA),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
@@ -708,12 +866,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: _loginMode == 0
                       ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ]
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
                       : [],
                 ),
                 child: Center(
@@ -739,12 +897,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: _loginMode == 1
                       ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ]
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
                       : [],
                 ),
                 child: Center(
@@ -783,7 +941,7 @@ class _LoginScreenState extends State<LoginScreen> {
           fontSize: 15,
         ),
         prefixIcon: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -805,7 +963,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Container(
                 width: 1,
                 height: 20,
-                color: const Color(0xFFDDE8E0),
+                color: const Color(0xFFD9E5F2),
               ),
             ],
           ),
@@ -815,23 +973,23 @@ class _LoginScreenState extends State<LoginScreen> {
         contentPadding:
         const EdgeInsets.symmetric(
           horizontal: 18,
-          vertical: 17,
+          vertical: 13,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFDDE8E0),
+            color: Color(0xFFD9E5F2),
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFDDE8E0),
+            color: Color(0xFFD9E5F2),
             width: 1.4,
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
             color: primaryGreen,
             width: 2,
@@ -845,18 +1003,18 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       children: [
         _buildLoginModeSelector(),
-        const SizedBox(height: 24),
+        const SizedBox(height: 9),
         if (_loginMode == 0) ...[
           _buildFieldLabel('Email address'),
           const SizedBox(height: 8),
           _buildEmailField(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 7),
           const Text(
             'We will send a one-time code to your email address.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.black54, fontSize: 13),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 7),
         ] else ...[
           _buildFieldLabel('Mobile number'),
           const SizedBox(height: 8),
@@ -885,7 +1043,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
         ],
         _buildLoginButton(),
       ],
@@ -898,58 +1056,50 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildLoginPanel() {
     return Container(
-      color: cream,
-      padding: const EdgeInsets.fromLTRB(
-        54,
-        30,
-        54,
-        24,
-      ),
+      color: const Color(0xFFFFFEFC),
+      padding: const EdgeInsets.fromLTRB(22, 16, 22, 14),
       child: SingleChildScrollView(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             _buildBrandLogo(
               light: false,
-              size: 76,
+              size: 46,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 7),
             const Text(
-              'Welcome back! 👋',
+              'Welcome Back',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: darkGreen,
-                fontSize: 31,
+                fontSize: 22,
                 fontWeight: FontWeight.w900,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             const Text(
-              'Login to continue shopping fresh dairy products.',
+              'Login to your Sangam Dairy account',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.black54,
-                fontSize: 14,
+                color: Color(0xFF78869A),
+                fontSize: 12.5,
               ),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 12),
             _buildFormContent(),
-            const SizedBox(height: 25),
+            const SizedBox(height: 10),
             _buildOrDivider(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(
-                  child: _buildGoogleButton(),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _buildAppleButton(),
-                ),
+                Expanded(child: _buildGoogleButton()),
+                const SizedBox(width: 10),
+                Expanded(child: _buildAppleButton()),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 10),
             _buildSignupCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 7),
             _buildTerms(),
           ],
         ),
@@ -962,59 +1112,43 @@ class _LoginScreenState extends State<LoginScreen> {
   // ============================================================
 
   Widget _buildMobileLayout() {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const SizedBox(height: 15),
-            _buildBrandLogo(
-              light: false,
-              size: 78,
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Welcome back! 👋',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: darkGreen,
-                fontSize: 29,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Login to continue shopping fresh dairy products.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.black54,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 28),
-            _buildFormContent(),
-            const SizedBox(height: 24),
-            _buildOrDivider(),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildGoogleButton(),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildAppleButton(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _buildSignupCard(),
-            const SizedBox(height: 15),
-            _buildTerms(),
-            const SizedBox(height: 15),
-          ],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'assets/images/sangam_farm.png',
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFDCEEFF)),
         ),
-      ),
+        Container(
+          color: const Color(0xFF173B68).withValues(alpha: 0.16),
+        ),
+        SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFEFC),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF173B68).withValues(alpha: 0.18),
+                        blurRadius: 26,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: _buildLoginPanel(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1086,19 +1220,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: light
                     ? Colors.white
                     : darkGreen,
-                fontSize: 29,
-                letterSpacing: 2.2,
+                fontSize: 25,
+                letterSpacing: 1.5,
                 fontWeight: FontWeight.w900,
               ),
             ),
             Text(
-              'D A I R Y',
+              'DAIRY',
               style: TextStyle(
                 color: light
                     ? Colors.white
                     : primaryGreen,
-                fontSize: 13,
-                letterSpacing: 4.5,
+                fontSize: 11,
+                letterSpacing: 3.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1109,8 +1243,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 color: light
                     ? orange
                     : primaryGreen,
-                fontSize: 9.5,
-                letterSpacing: 0.8,
+                fontSize: 8,
+                letterSpacing: 0.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1169,20 +1303,20 @@ class _LoginScreenState extends State<LoginScreen> {
           vertical: 17,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFDDE8E0),
+            color: Color(0xFFD9E5F2),
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFDDE8E0),
+            color: Color(0xFFD9E5F2),
             width: 1.4,
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
             color: primaryGreen,
             width: 2,
@@ -1237,20 +1371,20 @@ class _LoginScreenState extends State<LoginScreen> {
           vertical: 17,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFDDE8E0),
+            color: Color(0xFFD9E5F2),
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: Color(0xFFDDE8E0),
+            color: Color(0xFFD9E5F2),
             width: 1.4,
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
             color: primaryGreen,
             width: 2,
@@ -1268,7 +1402,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final bool isMobileMode = _loginMode == 1;
     return SizedBox(
       width: double.infinity,
-      height: 58,
+      height: 46,
       child: ElevatedButton(
         onPressed: _isLoading
             ? null
@@ -1282,7 +1416,7 @@ class _LoginScreenState extends State<LoginScreen> {
           shadowColor:
           primaryGreen.withValues(alpha: 0.30),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: _isLoading
@@ -1325,7 +1459,7 @@ class _LoginScreenState extends State<LoginScreen> {
       children: [
         const Expanded(
           child: Divider(
-            color: Color(0xFFDDE4DE),
+            color: Color(0xFFDCE6F0),
           ),
         ),
         Padding(
@@ -1347,7 +1481,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const Expanded(
           child: Divider(
-            color: Color(0xFFDDE4DE),
+            color: Color(0xFFDCE6F0),
           ),
         ),
       ],
@@ -1359,11 +1493,17 @@ class _LoginScreenState extends State<LoginScreen> {
   // ============================================================
 
   Widget _buildGoogleButton() {
+    if (kIsWeb) {
+      return SizedBox(
+        height: 42,
+        child: google_web.renderButton(),
+      );
+    }
+
     return SizedBox(
-      height: 56,
+      height: 42,
       child: OutlinedButton(
-        onPressed:
-        _isGoogleLoading ? null : _googleLogin,
+        onPressed: _isGoogleLoading ? null : _googleLogin,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: darkGreen,
@@ -1372,7 +1512,7 @@ class _LoginScreenState extends State<LoginScreen> {
             width: 1.3,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: _isGoogleLoading
@@ -1385,8 +1525,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         )
             : const Row(
-          mainAxisAlignment:
-          MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             GoogleLogo(),
             SizedBox(width: 10),
@@ -1410,7 +1549,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildAppleButton() {
     return SizedBox(
-      height: 56,
+      height: 50,
       child: OutlinedButton(
         onPressed:
         _isAppleLoading ? null : _appleLogin,
@@ -1418,11 +1557,11 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: lightGreen,
           foregroundColor: darkGreen,
           side: const BorderSide(
-            color: Color(0xFFC9DDD0),
+            color: Color(0xFFC9DDF2),
             width: 1.3,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: _isAppleLoading
@@ -1466,16 +1605,16 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
-        20,
-        18,
-        20,
-        17,
+        16,
+        10,
+        16,
+        10,
       ),
       decoration: BoxDecoration(
         color: lightGreen,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFD3E7D9),
+          color: const Color(0xFFD5E5F5),
         ),
       ),
       child: Column(
@@ -1484,22 +1623,22 @@ class _LoginScreenState extends State<LoginScreen> {
             'New to Sangam?',
             style: TextStyle(
               color: darkGreen,
-              fontSize: 17,
+              fontSize: 15,
               fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 3),
           const Text(
             'Create an account to start your fresh dairy journey.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.black45,
-              fontSize: 12.5,
+              fontSize: 11.5,
             ),
           ),
-          const SizedBox(height: 13),
+          const SizedBox(height: 7),
           SizedBox(
-            height: 46,
+            height: 40,
             child: OutlinedButton.icon(
               onPressed: _openSignup,
               icon: const Icon(
@@ -1517,7 +1656,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: OutlinedButton.styleFrom(
                 backgroundColor: Colors.white,
                 side: const BorderSide(
-                  color: Color(0xFFD5E5DA),
+                  color: Color(0xFFD5E5F5),
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(13),

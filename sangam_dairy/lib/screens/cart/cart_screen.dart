@@ -11,13 +11,13 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color cream = Color(0xFFFFFCF5);
-  static const Color orange = Color(0xFFF28C28);
-  static const Color textDark = Color(0xFF18221B);
-  static const Color textGrey = Color(0xFF69736B);
+  static const Color primaryGreen = Color(0xFF5267C9);
+  static const Color darkGreen = Color(0xFF24345B);
+  static const Color lightGreen = Color(0xFFEEF1FF);
+  static const Color cream = Color(0xFFF6F8FF);
+  static const Color orange = Color(0xFF5267C9);
+  static const Color textDark = Color(0xFF202B49);
+  static const Color textGrey = Color(0xFF65708A);
 
   List<Map<String, dynamic>> _cartItems = [];
   bool _isLoading = true;
@@ -267,142 +267,68 @@ class _CartScreenState extends State<CartScreen> {
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      elevation: 0,
-      backgroundColor: Colors.white,
-      foregroundColor: darkGreen,
-      centerTitle: false,
-      automaticallyImplyLeading: false,
-      titleSpacing: 18,
-      title: Row(
-        children: [
-          // --------------------------------------------------------
-          // BACK BUTTON
-          // --------------------------------------------------------
-
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(13),
-              onTap: () {
-                Navigator.of(context).maybePop();
-              },
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: lightGreen,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: darkGreen,
-                  size: 22,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 13),
-
-          // --------------------------------------------------------
-          // SANGAM LOGO
-          // --------------------------------------------------------
-
-          Container(
-            width: 48,
-            height: 48,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: const Color(0xFFD9E8DD),
-                width: 1,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x10000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.asset(
-                'assets/images/sangam_logo.png',
-                fit: BoxFit.contain,
-                errorBuilder: (
-                    BuildContext context,
-                    Object error,
-                    StackTrace? stackTrace,
-                    ) {
-                  return const Icon(
-                    Icons.storefront_rounded,
-                    color: primaryGreen,
-                    size: 26,
-                  );
-                },
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 13),
-
-          // --------------------------------------------------------
-          // TITLE
-          // --------------------------------------------------------
-
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'My Cart',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: darkGreen,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Freshness packed for you',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: textGrey,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      toolbarHeight: 64,
+      backgroundColor: const Color(0xFFEEEAF8),
+      surfaceTintColor: Colors.transparent,
+      elevation: 1,
+      shadowColor: const Color(0xFF7865B5).withValues(alpha: 0.12),
+      centerTitle: true,
+      automaticallyImplyLeading: true,
+      title: const Text(
+        'My Cart',
+        style: TextStyle(
+          color: Color(0xFF493B70),
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.2,
+        ),
       ),
-
+      iconTheme: const IconThemeData(
+        color: Color(0xFF3F365F),
+      ),
       actions: [
         if (_cartItems.isNotEmpty)
           TextButton.icon(
             onPressed: _clearCart,
             icon: const Icon(
               Icons.delete_outline_rounded,
-              size: 18,
-              color: Colors.redAccent,
+              size: 17,
+              color: Color(0xFF66569F),
             ),
             label: const Text(
               'Clear',
               style: TextStyle(
-                color: textGrey,
-                fontWeight: FontWeight.w800,
+                color: Color(0xFF493B70),
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
               ),
             ),
           ),
-        const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.only(right: 12, left: 4),
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFDCD3F0)),
+              ),
+              child: Image.asset(
+                'assets/images/sangam_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.local_drink_rounded,
+                    color: Color(0xFF7867B5),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -511,7 +437,7 @@ class _CartScreenState extends State<CartScreen> {
               const Text(
                 'Your Cart',
                 style: TextStyle(
-                  fontSize: 25,
+                  fontSize: 27,
                   fontWeight: FontWeight.w900,
                   color: textDark,
                 ),
@@ -585,14 +511,14 @@ class _CartScreenState extends State<CartScreen> {
     final int quantity = _getQuantity(item);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white.withValues(
           alpha: 0.96,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFE6EDE7),
+          color: const Color(0xFFE3E8F4),
         ),
         boxShadow: [
           BoxShadow(
@@ -622,7 +548,7 @@ class _CartScreenState extends State<CartScreen> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: textDark,
                   ),
@@ -638,7 +564,7 @@ class _CartScreenState extends State<CartScreen> {
                     child: Text(
                       packSize,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: textGrey,
                         fontWeight:
                         FontWeight.w600,
@@ -715,11 +641,11 @@ class _CartScreenState extends State<CartScreen> {
       String image,
       ) {
     return Container(
-      width: 92,
-      height: 105,
-      padding: const EdgeInsets.all(9),
+      width: 100,
+      height: 110,
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F8F5),
+        color: const Color(0xFFF0F3FC),
         borderRadius:
         BorderRadius.circular(17),
       ),
@@ -762,7 +688,7 @@ class _CartScreenState extends State<CartScreen> {
         borderRadius:
         BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFD5E8D9),
+          color: const Color(0xFFDCE2FA),
         ),
       ),
       child: Row(
@@ -838,13 +764,13 @@ class _CartScreenState extends State<CartScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: darkGreen,
+        color: Colors.white,
         borderRadius:
         BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: darkGreen.withValues(
-              alpha: 0.16,
+            color: const Color(0xFF5267C9).withValues(
+              alpha: 0.10,
             ),
             blurRadius: 25,
             offset: const Offset(0, 10),
@@ -858,7 +784,7 @@ class _CartScreenState extends State<CartScreen> {
           const Text(
             'Order Summary',
             style: TextStyle(
-              color: Colors.white,
+              color: textDark,
               fontSize: 20,
               fontWeight: FontWeight.w900,
             ),
@@ -869,7 +795,7 @@ class _CartScreenState extends State<CartScreen> {
           Text(
             '$_totalItems items in your cart',
             style: const TextStyle(
-              color: Colors.white60,
+              color: textGrey,
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
@@ -898,7 +824,7 @@ class _CartScreenState extends State<CartScreen> {
               vertical: 18,
             ),
             child: Divider(
-              color: Colors.white24,
+              color: const Color(0xFFE5E9F4),
               height: 1,
             ),
           ),
@@ -909,7 +835,7 @@ class _CartScreenState extends State<CartScreen> {
                 child: Text(
                   'Total',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: textDark,
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
                   ),
@@ -919,7 +845,7 @@ class _CartScreenState extends State<CartScreen> {
               Text(
                 _formatPrice(_total),
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: primaryGreen,
                   fontSize: 23,
                   fontWeight: FontWeight.w900,
                 ),
@@ -933,17 +859,14 @@ class _CartScreenState extends State<CartScreen> {
             padding:
             const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(
-                alpha: 0.08,
-              ),
-              borderRadius:
-              BorderRadius.circular(14),
+              color: const Color(0xFFF0F3FC),
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.verified_rounded,
-                  color: Colors.white,
+                  color: primaryGreen,
                   size: 18,
                 ),
 
@@ -953,7 +876,7 @@ class _CartScreenState extends State<CartScreen> {
                   child: Text(
                     'Fresh dairy products delivered safely to your doorstep.',
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: textGrey,
                       fontSize: 11,
                       height: 1.4,
                       fontWeight:
@@ -1029,9 +952,9 @@ class _CartScreenState extends State<CartScreen> {
           child: Text(
             title,
             style: const TextStyle(
-              color: Colors.white70,
+              color: textGrey,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -1039,9 +962,9 @@ class _CartScreenState extends State<CartScreen> {
         Text(
           value,
           style: const TextStyle(
-            color: Colors.white,
+            color: textDark,
             fontSize: 14,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w900,
           ),
         ),
       ],
@@ -1180,4 +1103,3 @@ class _CartScreenState extends State<CartScreen> {
     await _loadCart();
   }
 }
-

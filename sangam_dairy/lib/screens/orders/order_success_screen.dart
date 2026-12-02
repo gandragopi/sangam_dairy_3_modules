@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import 'order_tracking_screen.dart';
@@ -34,12 +35,12 @@ class OrderSuccessScreen extends StatelessWidget {
     this.deliveryCharge = 0,
   });
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFEAF7EE);
-  static const Color cream = Color(0xFFFFFCF5);
+  static const Color primaryGreen = Color(0xFF7565B5);
+  static const Color darkGreen = Color(0xFF4B3864);
+  static const Color lightGreen = Color(0xFFF1E8FA);
+  static const Color cream = Color(0xFFFAF7FD);
   static const Color orange = Color(0xFFFFA916);
-  static const Color textGrey = Color(0xFF69736B);
+  static const Color textGrey = Color(0xFF756D80);
 
   String _formatPrice(double value) {
     return '₹${value.toStringAsFixed(0)}';
@@ -143,6 +144,54 @@ class OrderSuccessScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: cream,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF1E8FA),
+        foregroundColor: const Color(0xFF4B3864),
+        elevation: 0,
+        centerTitle: true,
+        toolbarHeight: 72,
+        leading: IconButton(
+          tooltip: 'Go to My Orders',
+          onPressed: () => _openOrders(context),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: Color(0xFF4B3864),
+            size: 20,
+          ),
+        ),
+        title: const Text(
+          'Order Success',
+          style: TextStyle(
+            color: Color(0xFF4B3864),
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Image.asset(
+                'assets/images/sangam_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.local_drink_rounded,
+                    color: Color(0xFF4B3864),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
@@ -909,3 +958,5 @@ class OrderSuccessScreen extends StatelessWidget {
     );
   }
 }
+
+

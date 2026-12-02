@@ -26,7 +26,7 @@ class _CustomerDetailsScreenState
   // CUSTOMER NAME
   // ============================================================
 
-  String _customerName = 'Valued Customer';
+  String _customerName = '';
 
   // ============================================================
   // CONTROLLERS
@@ -59,26 +59,30 @@ class _CustomerDetailsScreenState
   Future<void> _loadCustomerDetails() async {
     final prefs = await SharedPreferences.getInstance();
 
-    final name = prefs.getString('sangam_customer_name') ??
-        prefs.getString('sangam_signup_name');
-    final mobile = prefs.getString('sangam_customer_mobile') ??
-        prefs.getString('sangam_signup_mobile');
-    final address = prefs.getString('sangam_customer_address');
-    final city = prefs.getString('sangam_customer_city');
-    final pincode = prefs.getString('sangam_customer_pincode');
+    final savedName = prefs.getString('sangam_customer_name')?.trim();
+    final signupName = prefs.getString('sangam_signup_name')?.trim();
+    final savedMobile = prefs.getString('sangam_customer_mobile')?.trim();
+    final signupMobile = prefs.getString('sangam_signup_mobile')?.trim();
+
+    final name = (savedName != null && savedName.isNotEmpty)
+        ? savedName
+        : (signupName ?? '');
+    final mobile = (savedMobile != null && savedMobile.isNotEmpty)
+        ? savedMobile
+        : (signupMobile ?? '');
+
+    final address = prefs.getString('sangam_customer_address') ?? '';
+    final city = prefs.getString('sangam_customer_city') ?? '';
+    final pincode = prefs.getString('sangam_customer_pincode') ?? '';
 
     if (!mounted) return;
 
     setState(() {
-      if (name != null && name.isNotEmpty) {
-        _customerName = name;
-      }
-      if (mobile != null && mobile.isNotEmpty) {
-        _mobileController.text = mobile;
-      }
-      if (address != null) _addressController.text = address;
-      if (city != null) _cityController.text = city;
-      if (pincode != null) _pincodeController.text = pincode;
+      _customerName = name;
+      _mobileController.text = mobile;
+      _addressController.text = address;
+      _cityController.text = city;
+      _pincodeController.text = pincode;
     });
   }
 
@@ -436,8 +440,7 @@ class _CustomerDetailsScreenState
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'Name',
@@ -448,7 +451,7 @@ class _CustomerDetailsScreenState
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        _customerName,
+                        _customerName.isNotEmpty ? _customerName : 'Not available',
                         style: const TextStyle(
                           color: darkGreen,
                           fontSize: 15,
