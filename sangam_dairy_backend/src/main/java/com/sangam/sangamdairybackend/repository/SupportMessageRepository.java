@@ -5,11 +5,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
-@SuppressWarnings("all")
 public interface SupportMessageRepository
         extends JpaRepository<SupportMessage, Long> {
 
     List<SupportMessage> findByCustomerKeyOrderByCreatedAtAsc(
             String customerKey
+    );
+
+    List<SupportMessage> findByTicketIdOrderByCreatedAtAscIdAsc(
+            Long ticketId
     );
 }
