@@ -86,6 +86,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   // ============================================================
   // INIT
+
   // ============================================================
 
   @override
@@ -319,6 +320,15 @@ class _SignupScreenState extends State<SignupScreen> {
       await prefs.setBool('sangam_account_created', true);
       await prefs.setString('sangam_customer_mobile', mobile);
       await prefs.setBool('sangam_profile_completed', false);
+
+      // Save customer details used by the profile and customer screens.
+      await prefs.setString('sangam_customer_name', name);
+      await prefs.setString('sangam_customer_email', email);
+
+      // Allow the registration success state to settle before navigation.
+      await Future<void>.delayed(
+        const Duration(milliseconds: 700),
+      );
 
       if (!mounted) return;
 

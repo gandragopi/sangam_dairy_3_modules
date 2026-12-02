@@ -50,6 +50,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // SHARED PREFERENCES KEYS
   // ============================================================
 
+  static const String _nameKey = 'sangam_customer_name';
   static const String _mobileKey = 'sangam_customer_mobile';
   static const String _addressKey = 'sangam_customer_address';
   static const String _cityKey = 'sangam_customer_city';
@@ -73,8 +74,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
 
+      // Prefer the current customer profile name, then the signup name.
       final customerName =
-      (prefs.getString(_customerNameKey) ?? '').trim();
+      (prefs.getString(_nameKey) ??
+          prefs.getString(_customerNameKey) ??
+          '')
+          .trim();
       final mobile = prefs.getString(_mobileKey) ?? '';
       final address = prefs.getString(_addressKey) ?? '';
       final city = prefs.getString(_cityKey) ?? '';
@@ -85,7 +90,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
 
       setState(() {
-        _customerName = customerName;
+        _customerName = customerName.isNotEmpty
+            ? customerName
+            : '';
         _mobileController.text = mobile;
         _addressController.text = address;
         _cityController.text = city;

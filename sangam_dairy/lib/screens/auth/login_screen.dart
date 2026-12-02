@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -158,11 +159,19 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       if (mobile != savedMobile || password != savedPassword) {
-        throw Exception('Invalid mobile number or password. Please check your credentials.');
+        throw Exception(
+          'Invalid mobile number or password. Please check your credentials.',
+        );
       }
 
       await prefs.setBool('sangam_is_logged_in', true);
       await prefs.setString('sangam_customer_mobile', mobile);
+
+      // Ensure customer name is preserved
+      final signupName = prefs.getString('sangam_signup_name');
+      if (signupName != null && signupName.isNotEmpty) {
+        await prefs.setString('sangam_customer_name', signupName);
+      }
 
       if (!mounted) return;
       setState(() => _isLoading = false);

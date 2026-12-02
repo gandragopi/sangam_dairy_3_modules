@@ -26,35 +26,7 @@ class _CustomerDetailsScreenState
   // CUSTOMER NAME
   // ============================================================
 
-  String customerName = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRegisteredCustomerDetails();
-  }
-
-  Future<void> _loadRegisteredCustomerDetails() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    final registeredName =
-        prefs.getString('sangam_signup_name') ?? '';
-    final registeredMobile =
-        prefs.getString('sangam_signup_mobile') ??
-            prefs.getString('sangam_customer_mobile') ??
-            '';
-
-    // Check the values in Android Studio Run console.
-    debugPrint('CUSTOMER DETAILS - SAVED NAME: $registeredName');
-    debugPrint('CUSTOMER DETAILS - SAVED MOBILE: $registeredMobile');
-
-    if (!mounted) return;
-
-    setState(() {
-      customerName = registeredName;
-      _mobileController.text = registeredMobile;
-    });
-  }
+  String _customerName = '';
 
   // ============================================================
   // CONTROLLERS
@@ -75,8 +47,44 @@ class _CustomerDetailsScreenState
   bool _saving = false;
 
   // ============================================================
-  // DISPOSE
+  // INIT & DISPOSE
   // ============================================================
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCustomerDetails();
+  }
+
+  Future<void> _loadCustomerDetails() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final savedName = prefs.getString('sangam_customer_name')?.trim();
+    final signupName = prefs.getString('sangam_signup_name')?.trim();
+    final savedMobile = prefs.getString('sangam_customer_mobile')?.trim();
+    final signupMobile = prefs.getString('sangam_signup_mobile')?.trim();
+
+    final name = (savedName != null && savedName.isNotEmpty)
+        ? savedName
+        : (signupName ?? '');
+    final mobile = (savedMobile != null && savedMobile.isNotEmpty)
+        ? savedMobile
+        : (signupMobile ?? '');
+
+    final address = prefs.getString('sangam_customer_address') ?? '';
+    final city = prefs.getString('sangam_customer_city') ?? '';
+    final pincode = prefs.getString('sangam_customer_pincode') ?? '';
+
+    if (!mounted) return;
+
+    setState(() {
+      _customerName = name;
+      _mobileController.text = mobile;
+      _addressController.text = address;
+      _cityController.text = city;
+      _pincodeController.text = pincode;
+    });
+  }
 
   @override
   void dispose() {
@@ -443,9 +451,7 @@ class _CustomerDetailsScreenState
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        customerName.isNotEmpty
-                            ? customerName
-                            : 'Not available',
+                        _customerName.isNotEmpty ? _customerName : 'Not available',
                         style: const TextStyle(
                           color: darkGreen,
                           fontSize: 15,
