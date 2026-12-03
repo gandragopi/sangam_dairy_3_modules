@@ -1,0 +1,23 @@
+# IDE
+.idea/
+
+# Spring Boot / Backend
+**/target/
+**/build/
+*.log
+data/*.mv.db
+data/*.trace.db
+data/*.lock.db
+
+# Admin / Frontend
+**/node_modules/
+**/dist/
+.env
+
+# Flutter / Android
+**/.dart_tool/
+**/.pub/
+**/ios/Flutter/Flutter.framework
+
+# Database backups
+*.dump

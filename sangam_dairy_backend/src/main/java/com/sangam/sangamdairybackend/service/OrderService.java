@@ -54,6 +54,7 @@ public class OrderService {
         for (OrderCreateRequest.OrderItemRequest item : items) {
             if (item == null ||
                     item.getProductId() == null ||
+                    item.getProductId() <= 0 ||
                     item.getProductName() == null ||
                     item.getProductName().trim().isEmpty() ||
                     item.getPrice() == null ||
@@ -160,3 +161,4 @@ public class OrderService {
         return response;
     }
 }
+
