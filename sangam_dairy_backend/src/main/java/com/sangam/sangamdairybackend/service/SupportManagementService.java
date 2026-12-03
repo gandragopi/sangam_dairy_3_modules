@@ -12,7 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -48,8 +50,8 @@ public class SupportManagementService {
             String search,
             String status,
             Long assignedAdminId,
-            LocalDateTime fromDate,
-            LocalDateTime toDate,
+            LocalDate fromDate,
+            LocalDate toDate,
             int page,
             int size
     ) {
@@ -113,13 +115,14 @@ public class SupportManagementService {
 
             if (fromDate != null) {
                 predicates.add(cb.greaterThanOrEqualTo(
-                        root.get("createdAt"), fromDate
+                        root.get("createdAt"), fromDate.atStartOfDay(ZoneOffset.UTC).toInstant()
                 ));
             }
 
             if (toDate != null) {
-                predicates.add(cb.lessThanOrEqualTo(
-                        root.get("createdAt"), toDate
+                predicates.add(cb.lessThan(
+                        root.get("createdAt"),
+                        toDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant()
                 ));
             }
 
@@ -178,6 +181,46 @@ public class SupportManagementService {
                 .map(this::toMessageResponse)
                 .toList();
     }
+    @Transactional(readOnly = true)
+    public SupportMessagePageResponse getMessages(
+            Long ticketId,
+            int page,
+            int size
+    ) {
+        validatePagination(page, size);
+
+        SupportTicket ticket = findLinkedTicket(ticketId);
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(
+                        Sort.Order.asc("createdAt"),
+                        Sort.Order.asc("id")
+                )
+        );
+
+        Page<SupportMessage> result =
+                messageRepository
+                        .findByTicketIdAndCustomerKeyOrderByCreatedAtAscIdAsc(
+                                ticketId,
+                                ticket.getCustomerKey(),
+                                pageable
+                        );
+
+        List<SupportMessageResponse> content = result.getContent()
+                .stream()
+                .map(this::toMessageResponse)
+                .toList();
+
+        return new SupportMessagePageResponse(
+                content,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
+    }
 
     // ---------------------------------------------------------
     // 4. ADMIN REPLY
@@ -203,7 +246,7 @@ public class SupportManagementService {
         message.setSender("ADMIN");
         message.setSenderAdminId(request.adminId());
         message.setMessage(request.message().trim());
-        message.setCreatedAt(LocalDateTime.now());
+        message.setCreatedAt(Instant.now());
 
         SupportMessage saved = messageRepository.save(message);
 
@@ -243,13 +286,13 @@ public class SupportManagementService {
         ticket.setStatus(newStatus);
 
         if ("RESOLVED".equals(newStatus)) {
-            ticket.setResolvedAt(LocalDateTime.now());
+            ticket.setResolvedAt(Instant.now());
         } else if ("IN_PROGRESS".equals(newStatus)) {
             ticket.setResolvedAt(null);
         }
 
         if ("CLOSED".equals(newStatus)) {
-            ticket.setClosedAt(LocalDateTime.now());
+            ticket.setClosedAt(Instant.now());
         }
 
         SupportTicket saved = ticketRepository.save(ticket);

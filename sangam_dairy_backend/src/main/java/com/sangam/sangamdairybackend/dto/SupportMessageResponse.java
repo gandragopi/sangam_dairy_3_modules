@@ -1,6 +1,6 @@
 package com.sangam.sangamdairybackend.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record SupportMessageResponse(
         Long id,
@@ -9,6 +9,6 @@ public record SupportMessageResponse(
         String sender,
         Long senderAdminId,
         String message,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {
 }

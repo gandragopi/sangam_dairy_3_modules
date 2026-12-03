@@ -8,7 +8,7 @@ import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -32,12 +32,12 @@ public class InternalSupportController {
             @RequestParam(required = false) Long assignedAdminId,
 
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime fromDate,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate fromDate,
 
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime toDate,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate toDate,
 
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
@@ -62,12 +62,14 @@ public class InternalSupportController {
         return supportManagementService.getTicket(ticketId);
     }
 
-    // 3. Ticket message history
+    // 3. Ticket message history with pagination
     @GetMapping("/tickets/{id}/messages")
-    public List<SupportMessageResponse> getMessages(
-            @PathVariable("id") Long ticketId
+    public SupportMessagePageResponse getMessages(
+            @PathVariable("id") Long ticketId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
     ) {
-        return supportManagementService.getMessages(ticketId);
+        return supportManagementService.getMessages(ticketId, page, size);
     }
 
     // 4. Admin reply

@@ -5,7 +5,7 @@ import com.sangam.sangamdairybackend.repository.SupportTicketRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -28,7 +28,7 @@ public class SupportTicketController {
     @PostMapping
     public ResponseEntity<SupportTicket> createTicket(@RequestBody SupportTicket ticket) {
         if (ticket.getCreatedAt() == null) {
-            ticket.setCreatedAt(LocalDateTime.now());
+            ticket.setCreatedAt(Instant.now());
         }
         SupportTicket savedTicket = supportTicketRepository.save(ticket);
         return ResponseEntity.ok(savedTicket);

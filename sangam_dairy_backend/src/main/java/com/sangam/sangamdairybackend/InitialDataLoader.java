@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Component
@@ -137,7 +138,7 @@ public class InitialDataLoader implements CommandLineRunner {
             t1.setCategory("Delivery");
             t1.setSubject("Delayed morning delivery");
             t1.setDescription("My milk order was delivered 45 minutes past the expected time.");
-            t1.setCreatedAt(LocalDateTime.now().minusDays(1));
+            t1.setCreatedAt(Instant.now().minus(1, java.time.temporal.ChronoUnit.DAYS));
             supportTicketRepository.save(t1);
         }
 

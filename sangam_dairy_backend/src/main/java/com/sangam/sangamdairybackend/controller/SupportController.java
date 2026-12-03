@@ -4,7 +4,7 @@ import com.sangam.sangamdairybackend.entity.SupportMessage;
 import com.sangam.sangamdairybackend.repository.SupportMessageRepository;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -61,7 +61,7 @@ public class SupportController {
         supportMessage.setSender("CUSTOMER");
 
         supportMessage.setCreatedAt(
-                LocalDateTime.now()
+                Instant.now()
         );
 
         return supportMessageRepository.save(
