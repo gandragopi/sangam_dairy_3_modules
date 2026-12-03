@@ -26,7 +26,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // CUSTOMER
   // ============================================================
 
-  String _customerName = 'Valued Customer';
+  String _customerName = '';
+  static const String _customerNameKey = 'sangam_signup_name';
 
   final TextEditingController _mobileController =
   TextEditingController();
@@ -73,9 +74,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      final name = prefs.getString(_nameKey) ??
-          prefs.getString('sangam_signup_name') ??
-          'Valued Customer';
+      // Prefer the current customer profile name, then the signup name.
+      final customerName =
+      (prefs.getString(_nameKey) ??
+          prefs.getString(_customerNameKey) ??
+          '')
+          .trim();
       final mobile = prefs.getString(_mobileKey) ?? '';
       final address = prefs.getString(_addressKey) ?? '';
       final city = prefs.getString(_cityKey) ?? '';
@@ -86,7 +90,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
 
       setState(() {
-        _customerName = name;
+        _customerName = customerName.isNotEmpty
+            ? customerName
+            : '';
         _mobileController.text = mobile;
         _addressController.text = address;
         _cityController.text = city;
@@ -310,31 +316,58 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Scaffold(
       backgroundColor: pageBackground,
       appBar: AppBar(
-        backgroundColor: darkGreen,
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF1E8FA),
+        foregroundColor: const Color(0xFF4B3864),
         elevation: 0,
-        titleSpacing: 0,
+        centerTitle: true,
         title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               'Checkout',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF4B3864),
               ),
             ),
             SizedBox(height: 2),
             Text(
               'Review your delivery details',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.white70,
-                fontWeight: FontWeight.w400,
+                color: Color(0xFF6B587E),
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Image.asset(
+                'assets/images/sangam_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.local_drink_rounded,
+                    color: Color(0xFF4B3864),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       body: _loading
           ? const Center(
@@ -620,7 +653,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  _customerName,
+                  _customerName.isNotEmpty
+                      ? _customerName
+                      : 'Name not available',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,

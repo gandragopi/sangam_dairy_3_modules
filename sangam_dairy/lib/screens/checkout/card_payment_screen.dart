@@ -155,8 +155,11 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
         city: widget.city,
         pincode: widget.pincode,
         paymentMethod: 'Credit / Debit Card',
+        totalAmount: totalAmount,
+        items: widget.cartItems,
+        paymentStatus: 'PAID',
+        transactionId: transactionId,
       );
-
       if (!mounted) return;
 
       final dynamic orderIdValue = order['id'];
