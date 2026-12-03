@@ -17,10 +17,10 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen>
     with SingleTickerProviderStateMixin {
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF075C2A);
-  static const Color lightGreen = Color(0xFFEAF7EE);
-  static const Color pageBackground = Color(0xFFF8FBF8);
+  static const Color primaryGreen = Color(0xFF7867B5);
+  static const Color darkGreen = Color(0xFF3F365F);
+  static const Color lightGreen = Color(0xFFF0EDFA);
+  static const Color pageBackground = Color(0xFFF8F7FC);
   static const Color orange = Color(0xFFFFA916);
   static const Color red = Color(0xFFD64545);
 
@@ -220,7 +220,10 @@ class _OrdersScreenState extends State<OrdersScreen>
   double _getItemPrice(
       Map<String, dynamic> item,
       ) {
-    return _toDouble(item['price']);
+    // The order-details API returns unitPrice; older/local cart data may use price.
+    return _toDouble(
+      item['unitPrice'] ?? item['price'],
+    );
   }
 
   int _getItemQuantity(
@@ -468,62 +471,51 @@ class _OrdersScreenState extends State<OrdersScreen>
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
-      backgroundColor: primaryGreen,
-      elevation: 0,
-      centerTitle: false,
-      titleSpacing: 18,
-      title: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius:
-              BorderRadius.circular(13),
-            ),
-            padding:
-            const EdgeInsets.all(6),
-            child: Image.asset(
-              'assets/images/sangam_logo.png',
-              fit: BoxFit.contain,
-              errorBuilder: (
-                  context,
-                  error,
-                  stackTrace,
-                  ) {
-                return const Icon(
-                  Icons.local_drink_rounded,
-                  color: primaryGreen,
-                );
-              },
-            ),
-          ),
-          const SizedBox(width: 11),
-          const Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Sangam Dairy',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'My Orders',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ],
+      toolbarHeight: 64,
+      backgroundColor: const Color(0xFFEEEAF8),
+      surfaceTintColor: Colors.transparent,
+      elevation: 1,
+      shadowColor: const Color(0xFF7865B5).withValues(alpha: 0.12),
+      centerTitle: true,
+      title: const Text(
+        'My Orders',
+        style: TextStyle(
+          color: Color(0xFF493B70),
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.2,
+        ),
       ),
+      iconTheme: const IconThemeData(
+        color: Color(0xFF3F365F),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFDCD3F0)),
+              ),
+              child: Image.asset(
+                'assets/images/sangam_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.local_drink_rounded,
+                    color: Color(0xFF7867B5),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -936,13 +928,6 @@ class _OrdersScreenState extends State<OrdersScreen>
       previous + _getItemTotal(item),
     );
 
-    final deliveryFee =
-    _toDouble(
-      order['deliveryFee'] ??
-          order['deliveryCharge'] ??
-          0,
-    );
-
     final handlingFee =
     _toDouble(
       order['handlingFee'] ?? 0,
@@ -957,6 +942,25 @@ class _OrdersScreenState extends State<OrdersScreen>
     _toDouble(
       order['discount'] ?? 0,
     );
+
+    // Prefer the fee explicitly returned by the API.
+    // If it is absent, derive it from the saved order total so
+    // the bill still matches checkout (e.g. ₹100 - ₹60 = ₹40).
+    final hasDeliveryFee =
+        order['deliveryFee'] != null ||
+            order['deliveryCharge'] != null;
+
+    final deliveryFee = hasDeliveryFee
+        ? _toDouble(
+      order['deliveryFee'] ?? order['deliveryCharge'],
+    )
+        : (totalAmount -
+        itemTotal -
+        handlingFee -
+        platformFee +
+        discount)
+        .clamp(0.0, double.infinity)
+        .toDouble();
 
     return Container(
       decoration: BoxDecoration(

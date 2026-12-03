@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -5,10 +6,11 @@ import '../core/config/api_config.dart';
 
 class OrderApiService {
   static String get baseUrl => ApiConfig.baseUrl;
+
   static const String orderKey = 'guest_cart';
 
   // ============================================================
-  // CREATE ORDER
+  // CREATE ORDER WITH ORDER ITEMS
   // ============================================================
 
   static Future<Map<String, dynamic>> createOrder({
@@ -18,6 +20,10 @@ class OrderApiService {
     required String city,
     required String pincode,
     required String paymentMethod,
+    required double totalAmount,
+    required List<Map<String, dynamic>> items,
+    String paymentStatus = 'PENDING',
+    String? transactionId,
   }) async {
     final fullAddress = [
       address.trim(),
@@ -25,25 +31,62 @@ class OrderApiService {
       pincode.trim(),
     ].where((value) => value.isNotEmpty).join(', ');
 
+    if (items.isEmpty) {
+      throw Exception('Cannot create an order without items.');
+    }
+
+    final orderItems = items.map((item) {
+      final productId = _toInt(
+        item['productId'] ?? item['id'],
+      );
+
+      final productName = (
+          item['productName'] ?? item['name'] ?? 'Product'
+      ).toString();
+
+      final price = _toDouble(item['price']);
+      final quantity = _toInt(item['quantity']);
+
+      if (productId <= 0 || quantity <= 0 || price < 0) {
+        throw Exception('Invalid product details in cart.');
+      }
+
+      return {
+        'productId': productId,
+        'productName': productName,
+        'quantity': quantity,
+        'price': price,
+        'image': item['image']?.toString() ?? '',
+        'packSize': item['packSize']?.toString() ?? '',
+      };
+    }).toList();
+
+    final requestBody = {
+      'orderKey': orderKey,
+      'customerName': customerName,
+      'phone': mobile,
+      'address': fullAddress,
+      'paymentMethod': paymentMethod,
+      'paymentStatus': paymentStatus,
+      if (transactionId != null) 'transactionId': transactionId,
+      'totalAmount': totalAmount,
+      'items': orderItems,
+    };
+
     final response = await http.post(
       Uri.parse('$baseUrl/api/orders'),
       headers: const {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
-      body: jsonEncode({
-        'orderKey': orderKey,
-        'customerName': customerName,
-        'phone': mobile,
-        'address': fullAddress,
-        'paymentMethod': paymentMethod,
-      }),
+      body: jsonEncode(requestBody),
     );
 
     if (response.statusCode != 200) {
       throw Exception(
         'Failed to create order. '
-            'Status: ${response.statusCode}',
+            'Status: ${response.statusCode}, '
+            'Response: ${response.body}',
       );
     }
 
@@ -62,7 +105,7 @@ class OrderApiService {
 
   static Future<List<Map<String, dynamic>>> getOrders() async {
     final response = await http.get(
-      Uri.parse('$baseUrl/api/orders/$orderKey'),
+      Uri.parse('$baseUrl/api/orders'),
       headers: const {
         'Accept': 'application/json',
       },
@@ -90,24 +133,20 @@ class OrderApiService {
 
       final order = Map<String, dynamic>.from(item);
 
-      final dynamic rawOrderId = order['id'];
-
-      if (rawOrderId == null) {
+      // Keep orders belonging to this guest cart.
+      if (order['orderKey']?.toString() != orderKey) {
         continue;
       }
 
-      final int? orderId = int.tryParse(
-        rawOrderId.toString(),
-      );
+      final String? orderId = order['id']?.toString();
 
-      if (orderId == null) {
+      if (orderId == null || orderId.isEmpty) {
         continue;
       }
 
-      // Get products/items belonging to this order.
-      final items = await getOrderItems(orderId);
+      final details = await getOrderDetails(orderId);
 
-      order['items'] = items;
+      order['items'] = details['items'] ?? [];
 
       orders.add(order);
     }
@@ -116,14 +155,14 @@ class OrderApiService {
   }
 
   // ============================================================
-  // GET ORDER ITEMS
+  // GET ORDER DETAILS BY STRING ORDER ID
   // ============================================================
 
-  static Future<List<Map<String, dynamic>>> getOrderItems(
-      int orderId,
+  static Future<Map<String, dynamic>> getOrderDetails(
+      String orderId,
       ) async {
     final response = await http.get(
-      Uri.parse('$baseUrl/api/orders/$orderId/items'),
+      Uri.parse('$baseUrl/api/orders/$orderId'),
       headers: const {
         'Accept': 'application/json',
       },
@@ -131,34 +170,46 @@ class OrderApiService {
 
     if (response.statusCode != 200) {
       throw Exception(
-        'Failed to load order items. '
+        'Failed to load order details. '
             'Status: ${response.statusCode}',
       );
     }
 
     final dynamic data = jsonDecode(response.body);
 
+    if (data is! Map) {
+      throw Exception('Invalid order details response.');
+    }
+
+    return Map<String, dynamic>.from(data);
+  }
+
+  // ============================================================
+  // GET ORDER ITEMS
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getOrderItems(
+      String orderId,
+      ) async {
+    final details = await getOrderDetails(orderId);
+
+    final dynamic data = details['items'];
+
     if (data is! List) {
       return [];
     }
 
-    return data
-        .whereType<Map>()
-        .map<Map<String, dynamic>>((item) {
+    return data.whereType<Map>().map((item) {
       final raw = Map<String, dynamic>.from(item);
 
-      return {
-        'id': raw['id'],
+      return <String, dynamic>{
+        'orderId': raw['orderId'],
         'productId': raw['productId'],
-        'name': raw['productName'] ??
-            raw['name'] ??
-            'Product',
-        'productName': raw['productName'] ??
-            raw['name'] ??
-            'Product',
+        'name': raw['productName'] ?? 'Product',
+        'productName': raw['productName'] ?? 'Product',
         'image': raw['image'] ?? '',
         'packSize': raw['packSize'] ?? '',
-        'price': _toDouble(raw['price']),
+        'price': _toDouble(raw['unitPrice']),
         'quantity': _toInt(raw['quantity']),
       };
     }).toList();
@@ -187,6 +238,6 @@ class OrderApiService {
     return int.tryParse(
       value?.toString() ?? '',
     ) ??
-        1;
+        0;
   }
 }
