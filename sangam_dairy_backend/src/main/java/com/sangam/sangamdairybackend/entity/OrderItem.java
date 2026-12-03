@@ -14,7 +14,7 @@ public class OrderItem {
     private Long id;
 
     @Column(nullable = false)
-    private String orderId;
+    private Long orderId;
 
     @Column(nullable = false)
     private Long productId;
@@ -43,11 +43,11 @@ public class OrderItem {
         this.id = id;
     }
 
-    public String getOrderId() {
+    public Long getOrderId() {
         return orderId;
     }
 
-    public void setOrderId(String orderId) {
+    public void setOrderId(Long orderId) {
         this.orderId = orderId;
     }
 

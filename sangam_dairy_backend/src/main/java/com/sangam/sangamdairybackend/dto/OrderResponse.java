@@ -1,60 +1,73 @@
-
 package com.sangam.sangamdairybackend.dto;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 public class OrderResponse {
 
-    private String orderId;
+    private Long id;
+    private String customerName;
+    private String customerPhone;
+    private String deliveryAddress;
+    private Double totalAmount;
     private String status;
-    private List<OrderItemResponse> items;
+    private String paymentStatus;
+    private String paymentMethod;
+    private String transactionId;
+    private LocalDateTime createdAt;
+    private List<OrderItemResponse> items = new ArrayList<>();
 
-    public OrderResponse() {
-    }
+    public OrderResponse() {}
 
-    public OrderResponse(String orderId, String status,
-                         List<OrderItemResponse> items) {
-        this.orderId = orderId;
-        this.status = status;
-        this.items = items;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public String getOrderId() {
-        return orderId;
-    }
+    public String getCustomerName() { return customerName; }
+    public void setCustomerName(String customerName) { this.customerName = customerName; }
 
-    public void setOrderId(String orderId) {
-        this.orderId = orderId;
-    }
+    public String getCustomerPhone() { return customerPhone; }
+    public void setCustomerPhone(String customerPhone) { this.customerPhone = customerPhone; }
 
-    public String getStatus() {
-        return status;
-    }
+    public String getDeliveryAddress() { return deliveryAddress; }
+    public void setDeliveryAddress(String deliveryAddress) { this.deliveryAddress = deliveryAddress; }
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
+    public Double getTotalAmount() { return totalAmount; }
+    public void setTotalAmount(Double totalAmount) { this.totalAmount = totalAmount; }
 
-    public List<OrderItemResponse> getItems() {
-        return items;
-    }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+
+    public String getTransactionId() { return transactionId; }
+    public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public List<OrderItemResponse> getItems() { return items; }
     public void setItems(List<OrderItemResponse> items) {
-        this.items = items;
+        this.items = items == null ? new ArrayList<>() : items;
     }
 
     public static class OrderItemResponse {
 
-        private String orderId;
+        private Long orderId;
         private Long productId;
         private String productName;
         private Integer quantity;
-        private java.math.BigDecimal unitPrice;
+        private BigDecimal unitPrice;
         private String image;
         private String packSize;
 
-        public String getOrderId() { return orderId; }
-        public void setOrderId(String orderId) { this.orderId = orderId; }
+        public Long getOrderId() { return orderId; }
+        public void setOrderId(Long orderId) { this.orderId = orderId; }
 
         public Long getProductId() { return productId; }
         public void setProductId(Long productId) { this.productId = productId; }
@@ -65,8 +78,8 @@ public class OrderResponse {
         public Integer getQuantity() { return quantity; }
         public void setQuantity(Integer quantity) { this.quantity = quantity; }
 
-        public java.math.BigDecimal getUnitPrice() { return unitPrice; }
-        public void setUnitPrice(java.math.BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+        public BigDecimal getUnitPrice() { return unitPrice; }
+        public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
 
         public String getImage() { return image; }
         public void setImage(String image) { this.image = image; }

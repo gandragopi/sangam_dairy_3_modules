@@ -1,8 +1,12 @@
-
 package com.sangam.sangamdairybackend.controller;
 
+
+import java.util.Optional;import com.sangam.sangamdairybackend.dto.OrderCreateRequest;
+import com.sangam.sangamdairybackend.dto.OrderResponse;
 import com.sangam.sangamdairybackend.entity.Order;
 import com.sangam.sangamdairybackend.repository.OrderRepository;
+import com.sangam.sangamdairybackend.service.OrderService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,13 +17,16 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/orders")
 @CrossOrigin(origins = "*")
-@SuppressWarnings("all")
 public class OrderController {
 
     private final OrderRepository orderRepository;
+    private final OrderService orderService;
 
-    public OrderController(OrderRepository orderRepository) {
+    public OrderController(
+            OrderRepository orderRepository,
+            OrderService orderService) {
         this.orderRepository = orderRepository;
+        this.orderService = orderService;
     }
 
     // GET ALL ORDERS
@@ -28,40 +35,26 @@ public class OrderController {
         return orderRepository.findAll();
     }
 
-    // GET ORDER BY DATABASE ID
+    // GET ORDER DETAILS WITH ITEMS
     @GetMapping("/{id}")
-    public ResponseEntity<Order> getOrderById(@PathVariable Long id) {
-        return orderRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<OrderResponse> getOrderById(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(orderService.getOrderDetails(id));
     }
 
     // GET ORDERS BY CUSTOMER PHONE
     @GetMapping("/customer/{phone}")
-    public List<Order> getOrdersByCustomerPhone(@PathVariable String phone) {
+    public List<Order> getOrdersByCustomerPhone(
+            @PathVariable String phone) {
         return orderRepository.findByCustomerPhone(phone);
     }
 
-    // CREATE ORDER
+    // CREATE ORDER WITH MULTIPLE ITEMS
     @PostMapping
-    public Order createOrder(@RequestBody Order order) {
-
-        // Database automatically generates the ID.
-        order.setId(null);
-
-        if (order.getCreatedAt() == null) {
-            order.setCreatedAt(LocalDateTime.now());
-        }
-
-        if (order.getStatus() == null || order.getStatus().trim().isEmpty()) {
-            order.setStatus("PLACED");
-        }
-
-        if (order.getPaymentStatus() == null || order.getPaymentStatus().trim().isEmpty()) {
-            order.setPaymentStatus("PENDING");
-        }
-
-        return orderRepository.save(order);
+    public ResponseEntity<Order> createOrder(
+            @RequestBody OrderCreateRequest request) {
+        Order savedOrder = orderService.createOrder(request);
+        return ResponseEntity.ok(savedOrder);
     }
 
     // UPDATE ORDER STATUS
@@ -69,8 +62,7 @@ public class OrderController {
     public ResponseEntity<Order> updateOrderStatus(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body,
-            @RequestParam(required = false) String status
-    ) {
+            @RequestParam(required = false) String status) {
 
         String newStatus = null;
 
@@ -80,44 +72,49 @@ public class OrderController {
             newStatus = status;
         }
 
-        final String statusToSet = newStatus;
-
-        if (statusToSet == null || statusToSet.trim().isEmpty()) {
+        if (newStatus == null || newStatus.trim().isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
 
-        return orderRepository.findById(id)
-                .map(existingOrder -> {
-                    existingOrder.setStatus(statusToSet);
-                    return ResponseEntity.ok(orderRepository.save(existingOrder));
-                })
-                .orElse(ResponseEntity.notFound().build());
+        Optional<Order> orderOptional = orderRepository.findById(id);
+
+        if (orderOptional.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        Order existingOrder = orderOptional.get();
+        existingOrder.setStatus(newStatus);
+
+        return ResponseEntity.ok(orderRepository.save(existingOrder));
     }
 
     // UPDATE ORDER
     @PutMapping("/{id}")
     public ResponseEntity<Order> updateOrder(
             @PathVariable Long id,
-            @RequestBody Order updatedOrder
-    ) {
+            @RequestBody Order updatedOrder) {
 
         return orderRepository.findById(id)
                 .map(existingOrder -> {
 
                     if (updatedOrder.getCustomerName() != null) {
-                        existingOrder.setCustomerName(updatedOrder.getCustomerName());
+                        existingOrder.setCustomerName(
+                                updatedOrder.getCustomerName());
                     }
 
                     if (updatedOrder.getCustomerPhone() != null) {
-                        existingOrder.setCustomerPhone(updatedOrder.getCustomerPhone());
+                        existingOrder.setCustomerPhone(
+                                updatedOrder.getCustomerPhone());
                     }
 
                     if (updatedOrder.getDeliveryAddress() != null) {
-                        existingOrder.setDeliveryAddress(updatedOrder.getDeliveryAddress());
+                        existingOrder.setDeliveryAddress(
+                                updatedOrder.getDeliveryAddress());
                     }
 
                     if (updatedOrder.getTotalAmount() != null) {
-                        existingOrder.setTotalAmount(updatedOrder.getTotalAmount());
+                        existingOrder.setTotalAmount(
+                                updatedOrder.getTotalAmount());
                     }
 
                     if (updatedOrder.getStatus() != null) {
@@ -125,18 +122,22 @@ public class OrderController {
                     }
 
                     if (updatedOrder.getPaymentStatus() != null) {
-                        existingOrder.setPaymentStatus(updatedOrder.getPaymentStatus());
+                        existingOrder.setPaymentStatus(
+                                updatedOrder.getPaymentStatus());
                     }
 
                     if (updatedOrder.getPaymentMethod() != null) {
-                        existingOrder.setPaymentMethod(updatedOrder.getPaymentMethod());
+                        existingOrder.setPaymentMethod(
+                                updatedOrder.getPaymentMethod());
                     }
 
                     if (updatedOrder.getTransactionId() != null) {
-                        existingOrder.setTransactionId(updatedOrder.getTransactionId());
+                        existingOrder.setTransactionId(
+                                updatedOrder.getTransactionId());
                     }
 
-                    return ResponseEntity.ok(orderRepository.save(existingOrder));
+                    return ResponseEntity.ok(
+                            orderRepository.save(existingOrder));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

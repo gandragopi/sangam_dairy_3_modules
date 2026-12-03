@@ -1,4 +1,3 @@
-
 package com.sangam.sangamdairybackend.service;
 
 import com.sangam.sangamdairybackend.dto.OrderCreateRequest;
@@ -8,16 +7,16 @@ import com.sangam.sangamdairybackend.entity.OrderItem;
 import com.sangam.sangamdairybackend.repository.OrderRepository;
 import com.sangam.sangamdairybackend.repository.OrderItemRepository;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Service
-@SuppressWarnings("all")
 public class OrderService {
 
     private final OrderRepository orderRepository;
@@ -42,20 +41,16 @@ public class OrderService {
             throw new IllegalArgumentException("Customer name is required");
         }
 
-        if (request.getPaymentMethod() == null ||
-                request.getPaymentMethod().trim().isEmpty()) {
-            throw new IllegalArgumentException("Payment method is required");
-        }
-
         if (request.getTotalAmount() == null ||
                 request.getTotalAmount() < 0) {
             throw new IllegalArgumentException("Valid total amount is required");
         }
 
         List<OrderCreateRequest.OrderItemRequest> items =
-                request.getItems() == null ? new ArrayList<>() : request.getItems();
+                request.getItems() == null
+                        ? new ArrayList<>()
+                        : request.getItems();
 
-        // Validate all items before saving the order.
         for (OrderCreateRequest.OrderItemRequest item : items) {
             if (item == null ||
                     item.getProductId() == null ||
@@ -71,12 +66,9 @@ public class OrderService {
 
         Order order = new Order();
 
-        order.setId("ORD-" +
-                UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-
         order.setCustomerName(request.getCustomerName());
-        order.setPhone(request.getPhone());
-        order.setAddress(request.getAddress());
+        order.setCustomerPhone(request.getPhone());
+        order.setDeliveryAddress(request.getAddress());
         order.setTotalAmount(request.getTotalAmount());
         order.setPaymentMethod(request.getPaymentMethod());
         order.setPaymentStatus(
@@ -84,6 +76,7 @@ public class OrderService {
                         ? "PENDING"
                         : request.getPaymentStatus());
         order.setTransactionId(request.getTransactionId());
+
         order.setOrderKey(
                 request.getOrderKey() == null ||
                         request.getOrderKey().trim().isEmpty()
@@ -94,9 +87,9 @@ public class OrderService {
         order.setCreatedAt(LocalDateTime.now());
         order.setOrderDate(LocalDateTime.now());
 
+        // Database generates the Long order ID.
         Order savedOrder = orderRepository.save(order);
 
-        // Save all items using the generated order ID.
         List<OrderItem> orderItems = new ArrayList<>();
 
         for (OrderCreateRequest.OrderItemRequest itemRequest : items) {
@@ -120,14 +113,28 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse getOrderDetails(String orderId) {
+    public OrderResponse getOrderDetails(Long orderId) {
 
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Order not found: " + orderId));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found: " + orderId));
 
         List<OrderItem> savedItems =
                 orderItemRepository.findByOrderId(orderId);
+
+        OrderResponse response = new OrderResponse();
+
+        response.setId(order.getId());
+        response.setCustomerName(order.getCustomerName());
+        response.setCustomerPhone(order.getCustomerPhone());
+        response.setDeliveryAddress(order.getDeliveryAddress());
+        response.setTotalAmount(order.getTotalAmount());
+        response.setStatus(order.getStatus());
+        response.setPaymentStatus(order.getPaymentStatus());
+        response.setPaymentMethod(order.getPaymentMethod());
+        response.setTransactionId(order.getTransactionId());
+        response.setCreatedAt(order.getCreatedAt());
 
         List<OrderResponse.OrderItemResponse> responseItems =
                 new ArrayList<>();
@@ -148,10 +155,8 @@ public class OrderService {
             responseItems.add(responseItem);
         }
 
-        return new OrderResponse(
-                order.getId(),
-                order.getStatus(),
-                responseItems
-        );
+        response.setItems(responseItems);
+
+        return response;
     }
 }
