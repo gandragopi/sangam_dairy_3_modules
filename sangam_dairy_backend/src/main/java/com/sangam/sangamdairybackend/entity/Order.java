@@ -1,3 +1,4 @@
+
 package com.sangam.sangamdairybackend.entity;
 
 import jakarta.persistence.*;
@@ -9,7 +10,8 @@ import java.time.LocalDateTime;
 public class Order {
 
     @Id
-    private String id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     private String customerName;
     private String customerPhone;
@@ -19,32 +21,50 @@ public class Order {
     private String paymentStatus;
     private String paymentMethod;
     private String transactionId;
+
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    @Column(name = "order_date", nullable = false)
+    private LocalDateTime orderDate;
+
+    @Column(name = "order_key", nullable = false)
+    private String orderKey;
 
     public Order() {
     }
 
     @PrePersist
-    public void ensureIdAndCreatedAt() {
-        if (this.id == null || this.id.trim().isEmpty()) {
-            this.id = "ORD-" + System.currentTimeMillis();
-        }
+    public void ensureCreatedAt() {
+
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
+
+        if (this.orderDate == null) {
+            this.orderDate = this.createdAt;
+        }
+
+        if (this.orderKey == null || this.orderKey.trim().isEmpty()) {
+            this.orderKey = this.customerPhone != null
+                    ? this.customerPhone
+                    : (this.id != null ? this.id.toString() : "ORDER-" + System.currentTimeMillis());
+        }
+
         if (this.status == null || this.status.trim().isEmpty()) {
             this.status = "PLACED";
         }
+
         if (this.paymentStatus == null || this.paymentStatus.trim().isEmpty()) {
             this.paymentStatus = "PENDING";
         }
     }
 
-    public String getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(String id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
@@ -120,7 +140,30 @@ public class Order {
         this.createdAt = createdAt;
     }
 
+    public LocalDateTime getOrderDate() {
+        return orderDate;
+    }
+
+    public void setOrderDate(LocalDateTime orderDate) {
+        this.orderDate = orderDate;
+    }
+
+    public String getOrderKey() {
+        if (orderKey != null) {
+            return orderKey;
+        }
+        if (customerPhone != null) {
+            return customerPhone;
+        }
+        return id != null ? id.toString() : null;
+    }
+
+    public void setOrderKey(String orderKey) {
+        this.orderKey = orderKey;
+    }
+
     // Helper compatibility methods
+
     public String getPhone() {
         return customerPhone;
     }
@@ -135,23 +178,5 @@ public class Order {
 
     public void setAddress(String address) {
         this.deliveryAddress = address;
-    }
-
-    public String getOrderKey() {
-        return customerPhone != null ? customerPhone : id;
-    }
-
-    public void setOrderKey(String orderKey) {
-        if (this.customerPhone == null) {
-            this.customerPhone = orderKey;
-        }
-    }
-
-    public LocalDateTime getOrderDate() {
-        return createdAt;
-    }
-
-    public void setOrderDate(LocalDateTime orderDate) {
-        this.createdAt = orderDate;
     }
 }

@@ -72,18 +72,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Text('Administrator Profile',
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
-                  ListTile(
-                    leading: CircleAvatar(
-                      radius: 24,
-                      backgroundColor: brandGreen,
-                      child: Text(
-                        user?.name.isNotEmpty == true ? user!.name[0] : 'A',
-                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+              Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  leading: CircleAvatar(
+                    radius: 24,
+                    backgroundColor: brandGreen,
+                    child: Text(
+                      user?.name.isNotEmpty == true ? user!.name[0] : 'A',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    title: Text(user?.name ?? 'Admin', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${user?.email} • ${user?.role}'),
                   ),
+                  title: Text(
+                    user?.name ?? 'Admin',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text('${user?.email} • ${user?.role}'),
+                ),
+              ),
+
                 ],
               ),
             ),

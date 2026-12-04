@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Component
@@ -100,9 +101,11 @@ public class InitialDataLoader implements CommandLineRunner {
         }
 
         // 4. Seed Orders
+
+        // 4. Seed Orders
         if (orderRepository.count() == 0) {
             Order o1 = new Order();
-            o1.setId("ORD-1001");
+            // ID is generated automatically by PostgreSQL.
             o1.setCustomerName("Gandra Gopi");
             o1.setCustomerPhone("9390736087");
             o1.setDeliveryAddress("Flat 202, Sunshine Apartments, Hyderabad");
@@ -115,7 +118,7 @@ public class InitialDataLoader implements CommandLineRunner {
             orderRepository.save(o1);
 
             Order o2 = new Order();
-            o2.setId("ORD-1002");
+            // ID is generated automatically by PostgreSQL.
             o2.setCustomerName("Rajesh Kumar");
             o2.setCustomerPhone("9876543210");
             o2.setDeliveryAddress("House No 45, Jubilee Hills, Hyderabad");
@@ -128,13 +131,14 @@ public class InitialDataLoader implements CommandLineRunner {
             orderRepository.save(o2);
         }
 
+
         // 5. Seed Support Tickets
         if (supportTicketRepository.count() == 0) {
             SupportTicket t1 = new SupportTicket();
             t1.setCategory("Delivery");
             t1.setSubject("Delayed morning delivery");
             t1.setDescription("My milk order was delivered 45 minutes past the expected time.");
-            t1.setCreatedAt(LocalDateTime.now().minusDays(1));
+            t1.setCreatedAt(Instant.now().minus(1, java.time.temporal.ChronoUnit.DAYS));
             supportTicketRepository.save(t1);
         }
 

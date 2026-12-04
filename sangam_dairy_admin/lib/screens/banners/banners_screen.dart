@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../services/banner_api_service.dart';
 
 class BannersScreen extends StatefulWidget {
@@ -22,7 +22,7 @@ class _BannersScreenState extends State<BannersScreen> {
   Future<void> _loadBanners() async {
     setState(() => _loading = true);
     final banners = await _bannerApi.getBanners();
-    if (!mounted) return;
+    if (!context.mounted) return;
     setState(() {
       _banners = banners;
       _loading = false;
@@ -98,13 +98,38 @@ class _BannersScreenState extends State<BannersScreen> {
                   isActive: isActive,
                 );
 
-                await _bannerApi.saveBanner(newBanner);
-                await _loadBanners();
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(banner == null ? 'Banner added successfully' : 'Banner updated')),
-                );
+                try {
+                  if (banner == null) {
+                    await _bannerApi.saveBanner(newBanner); // POST - Add
+                  } else {
+                    await _bannerApi.updateBanner(newBanner); // PUT - Edit
+                  }
+
+                  await _loadBanners();
+
+                  if (!context.mounted) return;
+
+                  Navigator.pop(context);
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        banner == null
+                            ? 'Banner added successfully'
+                            : 'Banner updated successfully',
+                      ),
+                    ),
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               },
               child: Text(banner == null ? 'Add Banner' : 'Save Changes'),
             ),
@@ -238,8 +263,34 @@ class _BannersScreenState extends State<BannersScreen> {
                                   value: banner.isActive,
                                   activeThumbColor: brandGreen,
                                   onChanged: (val) async {
+                                    final oldValue = banner.isActive;
+
                                     setState(() => banner.isActive = val);
-                                    await _bannerApi.saveBanner(banner);
+
+                                    try {
+                                      await _bannerApi.updateBanner(banner);
+
+                                      if (!context.mounted) return;
+
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Banner status updated successfully'),
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      if (!context.mounted) return;
+
+                                      setState(() => banner.isActive = oldValue);
+
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            e.toString().replaceFirst('Exception: ', ''),
+                                          ),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    }
                                   },
                                 ),
                               ),
@@ -324,3 +375,4 @@ class _BannersScreenState extends State<BannersScreen> {
     );
   }
 }
+

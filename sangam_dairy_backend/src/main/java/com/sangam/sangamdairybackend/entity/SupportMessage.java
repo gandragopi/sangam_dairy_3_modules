@@ -1,10 +1,8 @@
 package com.sangam.sangamdairybackend.entity;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 
-import java.time.LocalDateTime;
-
-@SuppressWarnings("all")
 @Entity
 @Table(name = "support_messages")
 public class SupportMessage {
@@ -13,8 +11,16 @@ public class SupportMessage {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "customer_key", nullable = false)
+    // Nullable for legacy messages without a reliable customer association.
+    @Column(name = "customer_key")
     private String customerKey;
+
+    // Nullable for legacy messages not reliably associated with a ticket.
+    @Column(name = "ticket_id")
+    private Long ticketId;
+
+    @Column(name = "sender_admin_id")
+    private Long senderAdminId;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String message;
@@ -23,48 +29,42 @@ public class SupportMessage {
     private String sender;
 
     @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     public SupportMessage() {
     }
 
-    public Long getId() {
-        return id;
+    @PrePersist
+    public void prePersist() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
     }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public String getCustomerKey() {
-        return customerKey;
-    }
-
+    public String getCustomerKey() { return customerKey; }
     public void setCustomerKey(String customerKey) {
         this.customerKey = customerKey;
     }
 
-    public String getMessage() {
-        return message;
+    public Long getTicketId() { return ticketId; }
+    public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
+
+    public Long getSenderAdminId() { return senderAdminId; }
+    public void setSenderAdminId(Long senderAdminId) {
+        this.senderAdminId = senderAdminId;
     }
 
-    public void setMessage(String message) {
-        this.message = message;
-    }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
 
-    public String getSender() {
-        return sender;
-    }
+    public String getSender() { return sender; }
+    public void setSender(String sender) { this.sender = sender; }
 
-    public void setSender(String sender) {
-        this.sender = sender;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
 }

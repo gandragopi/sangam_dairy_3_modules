@@ -1,43 +1,182 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import '../models/customer.dart';
+import '../models/order.dart';
+import 'auth_service.dart';
 
 class CustomerApiService {
   static final CustomerApiService _instance = CustomerApiService._internal();
+
   factory CustomerApiService() => _instance;
+
   CustomerApiService._internal();
 
-  String baseUrl = 'http://localhost:8080/api/customers';
+  String baseUrl = 'http://localhost:8081/api/admin/customers';
+
   bool isLiveServerConnected = false;
 
-  final List<Customer> _mockCustomers = [
-    Customer(id: 'CUST-101', name: 'Ramesh Kumar', email: 'ramesh.k@gmail.com', phone: '+91 98765 43210', city: 'Guntur', totalOrders: 18, totalSpent: 4250.0, joinedDate: DateTime(2025, 4, 12)),
-    Customer(id: 'CUST-102', name: 'Sita Lakshmi', email: 'sita.lakshmi@yahoo.com', phone: '+91 91234 56789', city: 'Vijayawada', totalOrders: 24, totalSpent: 6800.0, joinedDate: DateTime(2025, 2, 20)),
-    Customer(id: 'CUST-103', name: 'Venkateswarlu P.', email: 'venkat.p@outlook.com', phone: '+91 94401 22334', city: 'Tenali', totalOrders: 9, totalSpent: 2100.0, joinedDate: DateTime(2025, 6, 5)),
-    Customer(id: 'CUST-104', name: 'Anitha Reddy', email: 'anitha.reddy@gmail.com', phone: '+91 97000 11223', city: 'Vadlamudi', totalOrders: 31, totalSpent: 8900.0, joinedDate: DateTime(2024, 11, 15)),
-    Customer(id: 'CUST-105', name: 'Koteswara Rao', email: 'koteswara.rao@gmail.com', phone: '+91 98888 77766', city: 'Ongole', totalOrders: 14, totalSpent: 3500.0, joinedDate: DateTime(2025, 3, 10)),
-  ];
-
-  Future<List<Customer>> getCustomers() async {
-    try {
-      final response = await http.get(Uri.parse(baseUrl)).timeout(const Duration(seconds: 4));
-      if (response.statusCode == 200) {
-        final dynamic decoded = jsonDecode(response.body);
-        List rawList = decoded is List ? decoded : (decoded['content'] ?? []);
-        isLiveServerConnected = true;
-        final apiCustomers = rawList.map((c) => Customer.fromJson(Map<String, dynamic>.from(c))).toList();
-        if (apiCustomers.isNotEmpty) {
-          _mockCustomers.clear();
-          _mockCustomers.addAll(apiCustomers);
-        }
-        return apiCustomers;
-      }
-    } catch (e) {
-      if (kDebugMode) print('Customer API offline ($e). Using mock customers.');
-      isLiveServerConnected = false;
+  Map<String, String> _headers(String? requestToken) {
+    if (requestToken == null || requestToken.isEmpty) {
+      throw Exception('Authentication token missing. Please login again.');
     }
-    return List.from(_mockCustomers);
+
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $requestToken',
+    };
+  }
+
+  Future<http.Response> _sendRequest(
+    Future<http.Response> Function() request, {
+    required String? requestToken,
+  }) async {
+    try {
+      final response = await request().timeout(const Duration(seconds: 15));
+
+      isLiveServerConnected = true;
+
+      AuthService().handleUnauthorizedResponse(
+        response,
+        requestToken: requestToken,
+      );
+
+      if (kDebugMode) {
+        debugPrint('Customer API response: ${response.statusCode}');
+      }
+
+      return response;
+    } catch (e) {
+      isLiveServerConnected = false;
+
+      if (kDebugMode) {
+        debugPrint('Customer API connection error: $e');
+      }
+
+      rethrow;
+    }
+  }
+
+  void _checkResponse(http.Response response, {required String resource}) {
+    if (response.statusCode == 200) return;
+
+    String message;
+
+    switch (response.statusCode) {
+      case 400:
+        message = 'Invalid customer request.';
+        break;
+      case 401:
+        message = 'Session expired. Please login again.';
+        break;
+      case 403:
+        message = 'You do not have permission to view customers.';
+        break;
+      case 404:
+        message = '$resource not found.';
+        break;
+      case 409:
+        message = 'Customer phone number is invalid.';
+        break;
+      case 502:
+        message = 'Main Backend service failed.';
+        break;
+      case 503:
+        message = 'Main Backend service is unavailable.';
+        break;
+      default:
+        message =
+            '$resource request failed with status ${response.statusCode}.';
+    }
+
+    throw Exception(message);
+  }
+
+  List<dynamic> _extractList(dynamic decoded, String resource) {
+    if (decoded is List) {
+      return decoded;
+    }
+
+    throw Exception('Invalid $resource response from backend.');
+  }
+
+  Map<String, dynamic> _extractObject(dynamic decoded, String resource) {
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
+    }
+
+    throw Exception('Invalid $resource response from backend.');
+  }
+
+  // GET /api/admin/customers
+  Future<List<Customer>> getCustomers() async {
+    final requestToken = AuthService().token;
+    final uri = Uri.parse(baseUrl);
+
+    final response = await _sendRequest(
+      () => http.get(uri, headers: _headers(requestToken)),
+      requestToken: requestToken,
+    );
+
+    _checkResponse(response, resource: 'Customer list');
+
+    final dynamic decoded = jsonDecode(response.body);
+    final rawCustomers = _extractList(decoded, 'customer list');
+
+    return rawCustomers.map<Customer>((item) {
+      if (item is! Map) {
+        throw Exception('Invalid customer item received from backend.');
+      }
+
+      return Customer.fromJson(Map<String, dynamic>.from(item));
+    }).toList();
+  }
+
+  // GET /api/admin/customers/{id}
+  Future<Customer> getCustomerById(String id) async {
+    final requestToken = AuthService().token;
+
+    final uri = Uri.parse('$baseUrl/${Uri.encodeComponent(id)}');
+
+    final response = await _sendRequest(
+      () => http.get(uri, headers: _headers(requestToken)),
+      requestToken: requestToken,
+    );
+
+    _checkResponse(response, resource: 'Customer');
+
+    final dynamic decoded = jsonDecode(response.body);
+    final customerJson = _extractObject(decoded, 'customer');
+
+    return Customer.fromJson(customerJson);
+  }
+
+  // GET /api/admin/customers/{id}/orders
+  Future<List<Order>> getCustomerOrders(String customerId) async {
+    final requestToken = AuthService().token;
+
+    final uri = Uri.parse('$baseUrl/${Uri.encodeComponent(customerId)}/orders');
+
+    final response = await _sendRequest(
+      () => http.get(uri, headers: _headers(requestToken)),
+      requestToken: requestToken,
+    );
+
+    _checkResponse(response, resource: 'Customer orders');
+
+    final dynamic decoded = jsonDecode(response.body);
+    final rawOrders = _extractList(decoded, 'customer orders');
+
+    return rawOrders.map<Order>((item) {
+      if (item is! Map) {
+        throw Exception('Invalid customer order received from backend.');
+      }
+
+      return Order.fromJson(Map<String, dynamic>.from(item));
+    }).toList();
   }
 }
