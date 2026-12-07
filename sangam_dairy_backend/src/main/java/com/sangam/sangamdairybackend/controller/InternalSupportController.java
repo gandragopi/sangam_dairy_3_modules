@@ -1,3 +1,4 @@
+
 package com.sangam.sangamdairybackend.controller;
 
 import com.sangam.sangamdairybackend.dto.*;
@@ -6,10 +7,10 @@ import com.sangam.sangamdairybackend.service.SupportManagementService;
 import jakarta.validation.Valid;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/internal/support")
@@ -74,6 +75,7 @@ public class InternalSupportController {
 
     // 4. Admin reply
     @PostMapping("/tickets/{id}/messages")
+    @ResponseStatus(HttpStatus.CREATED)
     public SupportMessageResponse reply(
             @PathVariable("id") Long ticketId,
             @Valid @RequestBody SupportReplyRequest request

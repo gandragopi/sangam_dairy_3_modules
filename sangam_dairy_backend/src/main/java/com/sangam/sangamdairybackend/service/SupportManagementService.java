@@ -278,7 +278,8 @@ public class SupportManagementService {
                 || ("RESOLVED".equals(oldStatus) && "IN_PROGRESS".equals(newStatus));
 
         if (!allowed) {
-            throw badRequest(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Invalid status transition: " + oldStatus + " -> " + newStatus
             );
         }
@@ -295,7 +296,7 @@ public class SupportManagementService {
             ticket.setClosedAt(Instant.now());
         }
 
-        SupportTicket saved = ticketRepository.save(ticket);
+        SupportTicket saved = ticketRepository.saveAndFlush(ticket);
 
         saveAudit(
                 ticketId,
@@ -326,7 +327,7 @@ public class SupportManagementService {
 
         ticket.setAssignedAdminId(request.assignedAdminId());
 
-        SupportTicket saved = ticketRepository.save(ticket);
+        SupportTicket saved = ticketRepository.saveAndFlush(ticket);
 
         saveAudit(
                 ticketId,

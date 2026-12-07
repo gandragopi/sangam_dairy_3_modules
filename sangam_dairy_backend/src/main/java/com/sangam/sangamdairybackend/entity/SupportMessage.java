@@ -2,6 +2,7 @@ package com.sangam.sangamdairybackend.entity;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "support_messages")
@@ -39,6 +40,8 @@ public class SupportMessage {
         if (createdAt == null) {
             createdAt = Instant.now();
         }
+
+        createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
     }
 
     public Long getId() { return id; }

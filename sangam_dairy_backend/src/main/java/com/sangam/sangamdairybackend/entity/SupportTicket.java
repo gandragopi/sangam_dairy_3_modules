@@ -2,6 +2,7 @@ package com.sangam.sangamdairybackend.entity;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "support_tickets")
@@ -44,19 +45,36 @@ public class SupportTicket {
 
     @PrePersist
     public void prePersist() {
-        Instant now = Instant.now();
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
         if (createdAt == null) {
             createdAt = now;
         }
+
         if (updatedAt == null) {
             updatedAt = now;
         }
+
+        normalizeTimestamps();
     }
 
     @PreUpdate
     public void preUpdate() {
-        updatedAt = Instant.now();
+        updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        normalizeTimestamps();
+    }
+
+    private void normalizeTimestamps() {
+        createdAt = toMicroseconds(createdAt);
+        updatedAt = toMicroseconds(updatedAt);
+        resolvedAt = toMicroseconds(resolvedAt);
+        closedAt = toMicroseconds(closedAt);
+    }
+
+    private static Instant toMicroseconds(Instant timestamp) {
+        return timestamp == null
+                ? null
+                : timestamp.truncatedTo(ChronoUnit.MICROS);
     }
 
     public Long getId() { return id; }
