@@ -1,4 +1,3 @@
-
 package com.sangam.sangamdairybackend.repository;
 
 import com.sangam.sangamdairybackend.entity.Order;
@@ -12,4 +11,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByCustomerPhone(String customerPhone);
 
     List<Order> findByStatus(String status);
+
+    boolean existsByOrderKey(String orderKey);
 }

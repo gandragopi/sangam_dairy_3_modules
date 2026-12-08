@@ -57,6 +57,7 @@ public class OrderService {
                     item.getProductId() <= 0 ||
                     item.getProductName() == null ||
                     item.getProductName().trim().isEmpty() ||
+                    item.getProductName().length() > 255 ||
                     item.getPrice() == null ||
                     item.getPrice().signum() < 0 ||
                     item.getQuantity() == null ||

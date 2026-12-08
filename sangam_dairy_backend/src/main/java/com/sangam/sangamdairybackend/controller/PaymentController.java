@@ -2,6 +2,7 @@ package com.sangam.sangamdairybackend.controller;
 
 import com.sangam.sangamdairybackend.entity.Payment;
 import com.sangam.sangamdairybackend.repository.PaymentRepository;
+import com.sangam.sangamdairybackend.repository.OrderRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,9 +17,13 @@ import java.util.List;
 public class PaymentController {
 
     private final PaymentRepository paymentRepository;
+    private final OrderRepository orderRepository;
 
-    public PaymentController(PaymentRepository paymentRepository) {
+    public PaymentController(
+            PaymentRepository paymentRepository,
+            OrderRepository orderRepository) {
         this.paymentRepository = paymentRepository;
+        this.orderRepository = orderRepository;
     }
 
     // =========================================================
@@ -32,6 +37,14 @@ public class PaymentController {
     ) {
 
         validatePaymentRequest(request);
+
+        String orderKey = request.getOrderKey().trim();
+
+        if (!orderRepository.existsByOrderKey(orderKey)) {
+            throw new IllegalArgumentException(
+                    "Order not found for the given order key."
+            );
+        }
 
         // Prevent duplicate payment references.
         if (paymentRepository
@@ -48,7 +61,7 @@ public class PaymentController {
         Payment payment = new Payment();
 
         payment.setOrderKey(
-                request.getOrderKey()
+                orderKey
         );
 
         payment.setPaymentReference(
