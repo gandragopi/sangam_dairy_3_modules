@@ -9,7 +9,8 @@ import '../../services/auth_api_service.dart';
 import 'signup_screen.dart';
 import '../home/home_screen.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:google_sign_in_web/web_only.dart' as google_web;
+import 'google_web_button_stub.dart'
+    if (dart.library.js_interop) 'google_web_button_web.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -1496,7 +1497,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (kIsWeb) {
       return SizedBox(
         height: 42,
-        child: google_web.renderButton(),
+        child: renderGoogleWebButton(),
       );
     }
 
