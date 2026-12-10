@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- White background shown while the app starts, matching the logo screen -->
+    <color name="launch_background">#FFFFFF</color>
+</resources>

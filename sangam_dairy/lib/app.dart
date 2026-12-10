@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme/app_theme.dart';
-import 'screens/splash/splash_screen.dart';
+import 'screens/splash/logo_screen.dart';
 
 class DairyApp extends StatelessWidget {
   const DairyApp({super.key});
@@ -12,7 +12,7 @@ class DairyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Sangam Dairy',
       theme: AppTheme.lightTheme,
-      home: const SplashScreen(),
+      home: const LogoScreen(),
     );
   }
 }

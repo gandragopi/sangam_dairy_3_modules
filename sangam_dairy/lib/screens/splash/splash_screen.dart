@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../widgets/clickable.dart';
 import '../auth/login_screen.dart';
@@ -19,6 +20,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
   static const Color darkGreen = Color(0xFF087A35);
   static const Color orange = Color(0xFFFFAE18);
+
+  // Darker orange for text on white, so the tagline stays readable.
+  static const Color darkOrange = Color(0xFFC77700);
   static const Color white = Colors.white;
 
   // ============================================================
@@ -55,6 +59,8 @@ class _SplashScreenState extends State<SplashScreen> {
   Timer? _autoSlideTimer;
 
   int _currentPage = 0;
+
+  bool _isNavigating = false;
 
   // ============================================================
   // INIT
@@ -161,6 +167,14 @@ class _SplashScreenState extends State<SplashScreen> {
   // ============================================================
 
   void _getStarted() {
+    // Ignore repeat taps while the login screen is opening.
+    if (_isNavigating) {
+      return;
+    }
+
+    _isNavigating = true;
+    _autoSlideTimer?.cancel();
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -191,143 +205,147 @@ class _SplashScreenState extends State<SplashScreen> {
     final bool isSmallScreen = size.height < 820;
     final bool isMobile = size.width < 700;
 
-    return Scaffold(
-      backgroundColor: darkGreen,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final double maxWidth = isMobile
-                ? constraints.maxWidth - 32
-                : 1240;
+    // Dark status-bar icons so they stay visible on the white background.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        backgroundColor: white,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // On the first frame Android can report a width of 0, so the
+              // value is clamped to avoid negative (invalid) constraints.
+              final double maxWidth = isMobile
+                  ? (constraints.maxWidth - 32).clamp(0.0, double.infinity)
+                  : 1240;
 
-            return Center(
-              child: SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
+              // Logo and name pinned to the top, banner and dots centred in
+              // the space left over, button and footer pinned to the bottom.
+              // On short screens the page scrolls instead of overlapping.
+              return Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: maxWidth,
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isMobile ? 16 : 0,
-                      vertical: isSmallScreen ? 10 : 18,
-                    ),
-                    child: Column(
-                      children: [
-                        // ==================================================
-                        // LOGO
-                        // ==================================================
+                  child: CustomScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isMobile ? 16 : 0,
+                            vertical: isSmallScreen ? 12 : 20,
+                          ),
+                          child: Column(
+                            children: [
+                              // ============================================
+                              // TOP: LOGO + BRAND NAME
+                              // ============================================
 
-                        _buildLogo(
-                          isMobile: isMobile,
-                          isSmallScreen: isSmallScreen,
-                        ),
+                              _buildLogo(
+                                isMobile: isMobile,
+                                isSmallScreen: isSmallScreen,
+                              ),
 
-                        SizedBox(
-                          height: isSmallScreen ? 4 : 8,
-                        ),
+                              SizedBox(
+                                height: isSmallScreen ? 8 : 12,
+                              ),
 
-                        // ==================================================
-                        // BRAND NAME
-                        // ==================================================
+                              const Text(
+                                'SANGAM',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: darkGreen,
+                                  fontSize: 38,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 3.5,
+                                  height: 1,
+                                ),
+                              ),
 
-                        const Text(
-                          'SANGAM',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: white,
-                            fontSize: 38,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 3.5,
-                            height: 1,
+                              const SizedBox(height: 8),
+
+                              const Text(
+                                'DAIRY',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: darkGreen,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 5,
+                                ),
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              const Text(
+                                'FARM FRESH. PURE ALWAYS.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: darkOrange,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.3,
+                                ),
+                              ),
+
+                              // ============================================
+                              // CENTRE: BANNER + DOTS
+                              // ============================================
+
+                              const Spacer(),
+
+                              SizedBox(
+                                height: isSmallScreen ? 16 : 24,
+                              ),
+
+                              _buildBanner(
+                                width: maxWidth,
+                                isMobile: isMobile,
+                                isSmallScreen: isSmallScreen,
+                              ),
+
+                              SizedBox(
+                                height: isSmallScreen ? 10 : 14,
+                              ),
+
+                              _buildPageIndicators(),
+
+                              SizedBox(
+                                height: isSmallScreen ? 16 : 24,
+                              ),
+
+                              const Spacer(),
+
+                              // ============================================
+                              // BOTTOM: GET STARTED + FOOTER
+                              // ============================================
+
+                              _buildGetStartedButton(
+                                isMobile: isMobile,
+                                isSmallScreen: isSmallScreen,
+                              ),
+
+                              SizedBox(
+                                height: isSmallScreen ? 10 : 16,
+                              ),
+
+                              _buildFooterFeatures(
+                                isMobile: isMobile,
+                              ),
+                            ],
                           ),
                         ),
-
-                        const SizedBox(height: 8),
-
-                        const Text(
-                          'DAIRY',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 5,
-                          ),
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        const Text(
-                          'FARM FRESH. PURE ALWAYS.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: orange,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.3,
-                          ),
-                        ),
-
-                        SizedBox(
-                          height: isSmallScreen ? 10 : 16,
-                        ),
-
-                        // ==================================================
-                        // BANNER
-                        // ==================================================
-
-                        _buildBanner(
-                          width: maxWidth,
-                          isMobile: isMobile,
-                          isSmallScreen: isSmallScreen,
-                        ),
-
-                        SizedBox(
-                          height: isSmallScreen ? 7 : 10,
-                        ),
-
-                        // ==================================================
-                        // DOTS
-                        // ==================================================
-
-                        _buildPageIndicators(),
-
-                        SizedBox(
-                          height: isSmallScreen ? 8 : 14,
-                        ),
-
-                        // ==================================================
-                        // GET STARTED
-                        // ==================================================
-
-                        _buildGetStartedButton(
-                          isMobile: isMobile,
-                          isSmallScreen: isSmallScreen,
-                        ),
-
-                        SizedBox(
-                          height: isSmallScreen ? 7 : 12,
-                        ),
-
-                        // ==================================================
-                        // FOOTER FEATURES
-                        // ==================================================
-
-                        _buildFooterFeatures(
-                          isMobile: isMobile,
-                        ),
-
-                        SizedBox(
-                          height: isSmallScreen ? 4 : 8,
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -400,9 +418,20 @@ class _SplashScreenState extends State<SplashScreen> {
         ? (isSmallScreen ? 205 : 245)
         : (isSmallScreen ? 300 : 360);
 
-    return SizedBox(
+    // Soft shadow around the banner card so it stands out on white.
+    return Container(
       width: width,
       height: bannerHeight,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(isMobile ? 24 : 30),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
       child: Stack(
         children: [
           // ========================================================
@@ -578,9 +607,10 @@ class _SplashScreenState extends State<SplashScreen> {
         // PREMIUM CORNER ICON
         // ========================================================
 
+        // Top-right corner so it never covers the title or subtitle text.
         Positioned(
-          right: 24,
-          bottom: 24,
+          right: isMobile ? 16 : 24,
+          top: isMobile ? 16 : 24,
           child: Container(
             width: 38,
             height: 38,
@@ -660,7 +690,7 @@ class _SplashScreenState extends State<SplashScreen> {
             decoration: BoxDecoration(
               color: active
                   ? orange
-                  : white.withValues(alpha: 0.38),
+                  : darkGreen.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(20),
             ),
           );
@@ -682,52 +712,59 @@ class _SplashScreenState extends State<SplashScreen> {
       height: isMobile
           ? (isSmallScreen ? 48 : 54)
           : (isSmallScreen ? 56 : 64),
-      child: Clickable(
-        onTap: _getStarted,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: _getStarted,
-            borderRadius: BorderRadius.circular(24),
-            mouseCursor: SystemMouseCursors.click,
-            child: Ink(
-              decoration: BoxDecoration(
-                color: orange,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.16),
-                    blurRadius: 18,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    'Get Started',
-                    style: TextStyle(
-                      color: white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+      // The shadow sits outside the Material so it follows the rounded
+      // shape; inside Ink it was clipped to a grey square box.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: orange.withValues(alpha: 0.35),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Clickable(
+          onTap: _getStarted,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: _getStarted,
+              borderRadius: BorderRadius.circular(24),
+              mouseCursor: SystemMouseCursors.click,
+              child: Ink(
+                decoration: BoxDecoration(
+                  color: orange,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Get Started',
+                      style: TextStyle(
+                        color: white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: white.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
+                    const SizedBox(width: 16),
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: white.withValues(alpha: 0.18),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: white,
+                        size: 25,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: white,
-                      size: 25,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -811,14 +848,14 @@ class _FooterItem extends StatelessWidget {
       children: [
         Icon(
           icon,
-          color: Colors.white,
+          color: Color(0xFF087A35),
           size: 18,
         ),
         const SizedBox(width: 7),
         Text(
           text,
           style: const TextStyle(
-            color: Colors.white,
+            color: Color(0xFF087A35),
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -841,7 +878,7 @@ class _FooterDot extends StatelessWidget {
       width: 5,
       height: 5,
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: Color(0xFF087A35),
         shape: BoxShape.circle,
       ),
     );
