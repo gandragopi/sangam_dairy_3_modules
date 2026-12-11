@@ -26,7 +26,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   static const Color primaryGreen = Color(0xFF0875D1);
   static const Color darkGreen = Color(0xFF173B68);
-  static const Color lightGreen = Color(0xFFEAF4FF);
   static const Color cream = Color(0xFFFFFFFF);
   static const Color orange = Color(0xFFFFB52E);
 
@@ -62,6 +61,12 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isGoogleLoading = false;
 
   bool _isAppleLoading = false;
+
+  // Apple sign-in is only offered on Apple devices.
+  bool get _showAppleLogin =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   // ============================================================
   // DISPOSE
@@ -626,19 +631,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: cream,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final bool isDesktop =
-                constraints.maxWidth >= 900;
+      // The mobile layout has its own SafeArea so the farm photo can sit
+      // behind the status bar instead of leaving a white strip on top.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final bool isDesktop =
+              constraints.maxWidth >= 900;
 
-            if (isDesktop) {
-              return _buildDesktopLayout();
-            }
+          if (isDesktop) {
+            return SafeArea(child: _buildDesktopLayout());
+          }
 
-            return _buildMobileLayout();
-          },
-        ),
+          return _buildMobileLayout();
+        },
       ),
     );
   }
@@ -936,7 +941,7 @@ class _LoginScreenState extends State<LoginScreen> {
       },
       decoration: InputDecoration(
         counterText: '',
-        hintText: 'Enter 10-digit mobile number',
+        hintText: '10-digit mobile number',
         hintStyle: const TextStyle(
           color: Colors.black26,
           fontSize: 15,
@@ -974,7 +979,7 @@ class _LoginScreenState extends State<LoginScreen> {
         contentPadding:
         const EdgeInsets.symmetric(
           horizontal: 18,
-          vertical: 13,
+          vertical: 17,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -1004,18 +1009,20 @@ class _LoginScreenState extends State<LoginScreen> {
     return Column(
       children: [
         _buildLoginModeSelector(),
-        const SizedBox(height: 9),
+        const SizedBox(height: 20),
         if (_loginMode == 0) ...[
           _buildFieldLabel('Email address'),
           const SizedBox(height: 8),
           _buildEmailField(),
-          const SizedBox(height: 7),
-          const Text(
-            'We will send a one-time code to your email address.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black54, fontSize: 13),
+          const SizedBox(height: 8),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'We will send a one-time code to this email.',
+              style: TextStyle(color: Color(0xFF78869A), fontSize: 12.5),
+            ),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 20),
         ] else ...[
           _buildFieldLabel('Mobile number'),
           const SizedBox(height: 8),
@@ -1058,49 +1065,49 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildLoginPanel() {
     return Container(
       color: const Color(0xFFFFFEFC),
-      padding: const EdgeInsets.fromLTRB(22, 16, 22, 14),
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildBrandLogo(
-              light: false,
-              size: 46,
-            ),
-            const SizedBox(height: 7),
+            _buildLogoBadge(size: 72),
+            const SizedBox(height: 16),
             const Text(
               'Welcome Back',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: darkGreen,
-                fontSize: 22,
+                fontSize: 24,
                 fontWeight: FontWeight.w900,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             const Text(
               'Login to your Sangam Dairy account',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Color(0xFF78869A),
-                fontSize: 12.5,
+                fontSize: 14,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 22),
             _buildFormContent(),
-            const SizedBox(height: 10),
+            const SizedBox(height: 20),
             _buildOrDivider(),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: _buildGoogleButton()),
-                const SizedBox(width: 10),
-                Expanded(child: _buildAppleButton()),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _buildSignupCard(),
-            const SizedBox(height: 7),
+            const SizedBox(height: 16),
+            if (_showAppleLogin)
+              Row(
+                children: [
+                  Expanded(child: _buildGoogleButton()),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildAppleButton()),
+                ],
+              )
+            else
+              _buildGoogleButton(),
+            const SizedBox(height: 20),
+            _buildSignupRow(),
+            const SizedBox(height: 14),
             _buildTerms(),
           ],
         ),
@@ -1282,10 +1289,9 @@ class _LoginScreenState extends State<LoginScreen> {
       controller: _emailController,
       focusNode: _emailFocusNode,
       keyboardType: TextInputType.emailAddress,
-      textInputAction: TextInputAction.next,
-      onSubmitted: (_) {
-        _passwordFocusNode.requestFocus();
-      },
+      textInputAction: TextInputAction.send,
+      autofillHints: const [AutofillHints.email],
+      onSubmitted: (_) => _login(),
       decoration: InputDecoration(
         hintText: 'Enter your email',
         hintStyle: const TextStyle(
@@ -1337,9 +1343,8 @@ class _LoginScreenState extends State<LoginScreen> {
       focusNode: _passwordFocusNode,
       obscureText: _obscurePassword,
       textInputAction: TextInputAction.done,
-      onSubmitted: (_) {
-        _login();
-      },
+      autofillHints: const [AutofillHints.password],
+      onSubmitted: (_) => _loginWithMobilePassword(),
       decoration: InputDecoration(
         hintText: 'Enter your password',
         hintStyle: const TextStyle(
@@ -1403,7 +1408,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final bool isMobileMode = _loginMode == 1;
     return SizedBox(
       width: double.infinity,
-      height: 46,
+      height: 54,
       child: ElevatedButton(
         onPressed: _isLoading
             ? null
@@ -1502,14 +1507,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     return SizedBox(
-      height: 42,
+      width: double.infinity,
+      height: 52,
       child: OutlinedButton(
         onPressed: _isGoogleLoading ? null : _googleLogin,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: darkGreen,
           side: const BorderSide(
-            color: Color(0xFFD8E4DC),
+            color: Color(0xFFD9E5F2),
             width: 1.3,
           ),
           shape: RoundedRectangleBorder(
@@ -1531,7 +1537,7 @@ class _LoginScreenState extends State<LoginScreen> {
             GoogleLogo(),
             SizedBox(width: 10),
             Text(
-              'Google',
+              'Continue with Google',
               style: TextStyle(
                 color: darkGreen,
                 fontSize: 14,
@@ -1550,15 +1556,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildAppleButton() {
     return SizedBox(
-      height: 50,
+      height: 52,
       child: OutlinedButton(
         onPressed:
         _isAppleLoading ? null : _appleLogin,
         style: OutlinedButton.styleFrom(
-          backgroundColor: lightGreen,
+          backgroundColor: Colors.white,
           foregroundColor: darkGreen,
           side: const BorderSide(
-            color: Color(0xFFC9DDF2),
+            color: Color(0xFFD9E5F2),
             width: 1.3,
           ),
           shape: RoundedRectangleBorder(
@@ -1602,70 +1608,65 @@ class _LoginScreenState extends State<LoginScreen> {
   // SIGNUP CARD
   // ============================================================
 
-  Widget _buildSignupCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
-        16,
-        10,
-        16,
-        10,
-      ),
-      decoration: BoxDecoration(
-        color: lightGreen,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFFD5E5F5),
+  Widget _buildSignupRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Text(
+          'New to Sangam?',
+          style: TextStyle(
+            color: Color(0xFF5F6B7A),
+            fontSize: 14.5,
+            fontWeight: FontWeight.w500,
+          ),
         ),
-      ),
-      child: Column(
-        children: [
-          const Text(
-            'New to Sangam?',
+        TextButton(
+          onPressed: _openSignup,
+          style: TextButton.styleFrom(
+            foregroundColor: primaryGreen,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            minimumSize: const Size(48, 44),
+          ),
+          child: const Text(
+            'Create account',
             style: TextStyle(
-              color: darkGreen,
-              fontSize: 15,
+              fontSize: 14.5,
               fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 3),
-          const Text(
-            'Create an account to start your fresh dairy journey.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.black45,
-              fontSize: 11.5,
-            ),
-          ),
-          const SizedBox(height: 7),
-          SizedBox(
-            height: 40,
-            child: OutlinedButton.icon(
-              onPressed: _openSignup,
-              icon: const Icon(
-                Icons.person_add_alt_1_rounded,
-                size: 19,
-                color: primaryGreen,
-              ),
-              label: const Text(
-                'Sign Up',
-                style: TextStyle(
-                  color: darkGreen,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                side: const BorderSide(
-                  color: Color(0xFFD5E5F5),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
-              ),
-            ),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // LOGO BADGE (same style as the splash screen)
+  // ============================================================
+
+  Widget _buildLogoBadge({required double size}) {
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.1),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.24),
+        border: Border.all(color: orange, width: 2.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.10),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
+      ),
+      child: Image.asset(
+        'assets/images/sangam_logo.png',
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const Icon(
+          Icons.water_drop_rounded,
+          color: primaryGreen,
+        ),
       ),
     );
   }
