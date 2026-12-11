@@ -18,9 +18,9 @@ class CategoryProductsScreen extends StatefulWidget {
 
 class _CategoryProductsScreenState
     extends State<CategoryProductsScreen> {
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+  static const Color primaryGreen = Color(0xFF8878C9);
+  static const Color darkGreen = Color(0xFF39445C);
+  static const Color pageBackground = Color(0xFFF7F7FA);
 
   List<Map<String, dynamic>> products = [];
 
@@ -171,10 +171,10 @@ class _CategoryProductsScreenState
                     gridDelegate:
                     SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 14,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 12,
                       childAspectRatio:
-                      width >= 600 ? 0.68 : 0.62,
+                      width >= 600 ? 0.78 : 0.72,
                     ),
                     itemBuilder: (
                         BuildContext context,
@@ -308,8 +308,8 @@ class _CategoryProductCard extends StatelessWidget {
   final Map<String, dynamic> product;
   final VoidCallback onTap;
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
+  static const Color primaryGreen = Color(0xFF8878C9);
+  static const Color darkGreen = Color(0xFF39445C);
 
   // ==========================================================
   // DISPLAY IMAGE
@@ -353,15 +353,15 @@ class _CategoryProductCard extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(17),
+      borderRadius: BorderRadius.circular(15),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(15),
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(
               color: const Color(0xFFE1EAE3),
             ),
@@ -432,7 +432,7 @@ class _CategoryProductCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: darkGreen,
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                   height: 1.15,
                 ),
@@ -450,7 +450,7 @@ class _CategoryProductCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.grey,
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: FontWeight.w500,
                 ),
               ),

@@ -15,10 +15,10 @@ class _WishlistScreenState extends State<WishlistScreen> {
   // COLORS
   // ============================================================
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color pageBackground = Color(0xFFFFFCF5);
+  static const Color primaryGreen = Color(0xFF7867B5);
+  static const Color darkGreen = Color(0xFF3F365F);
+  static const Color lightGreen = Color(0xFFF0EDFA);
+  static const Color pageBackground = Color(0xFFF8F7FC);
 
   // ============================================================
   // STATE
@@ -200,25 +200,27 @@ class _WishlistScreenState extends State<WishlistScreen> {
     return Scaffold(
       backgroundColor: pageBackground,
       appBar: AppBar(
-        backgroundColor: pageBackground,
-        elevation: 0,
+        toolbarHeight: 64,
+        backgroundColor: const Color(0xFFEEEAF8),
         surfaceTintColor: Colors.transparent,
+        elevation: 1,
+        shadowColor: const Color(0xFF7865B5).withValues(alpha: 0.12),
+        centerTitle: true,
         leading: IconButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
+          onPressed: () => Navigator.pop(context),
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: darkGreen,
-            size: 21,
+            color: Color(0xFF3F365F),
+            size: 20,
           ),
         ),
         title: const Text(
           'My Wishlist',
           style: TextStyle(
-            color: darkGreen,
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
+            color: Color(0xFF493B70),
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
           ),
         ),
         actions: [
@@ -228,13 +230,37 @@ class _WishlistScreenState extends State<WishlistScreen> {
               child: const Text(
                 'Clear All',
                 style: TextStyle(
-                  color: primaryGreen,
+                  color: Color(0xFF7867B5),
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
                 ),
               ),
             ),
-          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFDCD3F0)),
+                ),
+                child: Image.asset(
+                  'assets/images/sangam_logo.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.local_drink_rounded,
+                      color: Color(0xFF7867B5),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
         ],
       ),
       body: isLoading
@@ -398,8 +424,8 @@ class _WishlistProductCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onRemove;
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
+  static const Color primaryGreen = Color(0xFF7867B5);
+  static const Color darkGreen = Color(0xFF3F365F);
 
   @override
   Widget build(BuildContext context) {
@@ -430,7 +456,7 @@ class _WishlistProductCard extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: const Color(0xFFE1EAE3),
+              color: const Color(0xFFE5E0F1),
             ),
             boxShadow: const [
               BoxShadow(
@@ -459,7 +485,7 @@ class _WishlistProductCard extends StatelessWidget {
                         width: double.infinity,
                         height: double.infinity,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FBF8),
+                          color: const Color(0xFFF7F5FC),
                           borderRadius:
                           BorderRadius.circular(14),
                         ),
@@ -522,7 +548,7 @@ class _WishlistProductCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5E9),
+                    color: const Color(0xFFF0EDFA),
                     borderRadius:
                     BorderRadius.circular(20),
                   ),

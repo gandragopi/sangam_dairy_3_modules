@@ -68,7 +68,7 @@ class OrderApiService {
       'address': fullAddress,
       'paymentMethod': paymentMethod,
       'paymentStatus': paymentStatus,
-      if (transactionId != null) 'transactionId': transactionId,
+      'transactionId': ?transactionId,
       'totalAmount': totalAmount,
       'items': orderItems,
     };

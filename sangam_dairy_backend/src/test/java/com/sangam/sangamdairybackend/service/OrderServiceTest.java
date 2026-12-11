@@ -4,8 +4,12 @@ import com.sangam.sangamdairybackend.dto.OrderCreateRequest;
 import com.sangam.sangamdairybackend.dto.OrderResponse;
 import com.sangam.sangamdairybackend.entity.Order;
 import com.sangam.sangamdairybackend.entity.OrderItem;
+import com.sangam.sangamdairybackend.entity.Payment;
+import com.sangam.sangamdairybackend.entity.Product;
 import com.sangam.sangamdairybackend.repository.OrderItemRepository;
 import com.sangam.sangamdairybackend.repository.OrderRepository;
+import com.sangam.sangamdairybackend.repository.ProductRepository;
+import com.sangam.sangamdairybackend.repository.PaymentRepository;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +36,12 @@ class OrderServiceTest {
     @Mock
     private OrderItemRepository orderItemRepository;
 
+    @Mock
+    private ProductRepository productRepository;
+
+    @Mock
+    private PaymentRepository paymentRepository;
+
     @InjectMocks
     private OrderService orderService;
 
@@ -48,11 +58,28 @@ class OrderServiceTest {
         when(orderItemRepository.saveAll(anyList()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
+Product firstProduct = mock(Product.class);
+        when(firstProduct.isActive()).thenReturn(true);
+        when(firstProduct.getPackSize()).thenReturn("500 ML");
+        when(firstProduct.getPrice()).thenReturn(40.0);
+
+        Product secondProduct = mock(Product.class);
+        when(secondProduct.isActive()).thenReturn(true);
+        when(secondProduct.getPackSize()).thenReturn("500 ML");
+        when(secondProduct.getPrice()).thenReturn(30.0);
+
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(firstProduct));
+
+        when(productRepository.findById(3L))
+                .thenReturn(Optional.of(secondProduct));
+
         Order result = orderService.createOrder(request);
 
         assertEquals(100L, result.getId());
 
         verify(orderRepository).save(any(Order.class));
+        verify(paymentRepository).save(any(Payment.class));
 
         @SuppressWarnings("unchecked")
         var captor = org.mockito.ArgumentCaptor.forClass(List.class);
@@ -78,6 +105,19 @@ class OrderServiceTest {
                     "Product ID " + productId + " should be rejected"
             );
         }
+
+        verifyNoInteractions(orderRepository, orderItemRepository);
+    }
+
+    @Test
+    void shouldRejectOrderWithEmptyItems() {
+        OrderCreateRequest request = validRequest();
+        request.setItems(List.of());
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> orderService.createOrder(request)
+        );
 
         verifyNoInteractions(orderRepository, orderItemRepository);
     }
@@ -117,7 +157,9 @@ class OrderServiceTest {
         request.setPhone("9876543210");
         request.setAddress("Test Address");
         request.setOrderKey("test-order-100");
-        request.setTotalAmount(70.0);
+        request.setTotalAmount(110.0);
+        request.setPaymentMethod("Cash on Delivery");
+        request.setPaymentStatus("PENDING");
 
         OrderCreateRequest.OrderItemRequest first =
                 createItem(1L, "Badam Milk", "40.00");
@@ -138,6 +180,7 @@ class OrderServiceTest {
         item.setProductId(productId);
         item.setProductName(name);
         item.setPrice(new BigDecimal(price));
+        item.setPackSize("500 ML");
         item.setQuantity(1);
 
         return item;

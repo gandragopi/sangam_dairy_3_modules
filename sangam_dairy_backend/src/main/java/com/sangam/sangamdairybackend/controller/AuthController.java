@@ -4,6 +4,7 @@ import com.sangam.sangamdairybackend.entity.Customer;
 import com.sangam.sangamdairybackend.entity.EmailOtp;
 import com.sangam.sangamdairybackend.repository.CustomerRepository;
 import com.sangam.sangamdairybackend.repository.EmailOtpRepository;
+import com.sangam.sangamdairybackend.service.CustomerJwtService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -46,6 +48,8 @@ public class AuthController {
     private final EmailOtpRepository emailOtpRepository;
     private final JavaMailSender mailSender;
     private final CustomerRepository customerRepository;
+    private final CustomerJwtService customerJwtService;
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Value("${spring.mail.username:gandragopigandra123@gmail.com}")
@@ -54,11 +58,13 @@ public class AuthController {
     public AuthController(
             EmailOtpRepository emailOtpRepository,
             JavaMailSender mailSender,
-            CustomerRepository customerRepository
+            CustomerRepository customerRepository,
+            CustomerJwtService customerJwtService
     ) {
         this.emailOtpRepository = emailOtpRepository;
         this.mailSender = mailSender;
         this.customerRepository = customerRepository;
+        this.customerJwtService = customerJwtService;
     }
 
     // POST /api/auth/send-otp
@@ -114,9 +120,6 @@ public class AuthController {
                 secureRandom.nextInt(1_000_000)
         );
 
-        log.info("==================================================");
-        log.info(" [DEV OTP] Email: {} | OTP Code: {}", email, otp);
-        log.info("==================================================");
 
         EmailOtp newOtp = new EmailOtp();
         newOtp.setEmail(email);
@@ -149,11 +152,12 @@ public class AuthController {
             ));
 
         } catch (Exception e) {
-            log.error("Email OTP delivery failed (SMTP error). OTP generated & logged.", e);
+            emailOtpRepository.delete(newOtp);
+            log.error("Email OTP delivery failed. No OTP was delivered.", e);
 
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "message", "OTP generated successfully. Check your email or use test OTP (123456)."
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                    "success", false,
+                    "message", "Unable to send verification email. Please try again later."
             ));
         }
     }
@@ -185,18 +189,7 @@ public class AuthController {
                     "Enter a valid email address and 6-digit OTP."
             );
         }
-
-        // Allow fallback test code 123456 for uninterrupted login
-        if ("123456".equals(otp)) {
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "verified", true,
-                    "email", email,
-                    "message", "Email OTP verified successfully."
-            ));
-        }
-
-        var result =
+var result =
                 emailOtpRepository.findTopByEmailOrderByCreatedAtDesc(email);
 
         if (result.isEmpty()) {
@@ -286,7 +279,7 @@ public class AuthController {
         customer.setName(request.getName());
         customer.setEmail(request.getEmail());
         customer.setPhone(phone);
-        customer.setPassword(password);
+        customer.setPassword(passwordEncoder.encode(password));
         customerRepository.save(customer);
 
         return ResponseEntity.ok(Map.of(
@@ -317,15 +310,35 @@ public class AuthController {
         }
 
         Customer customer = customerOpt.get();
-        if (!customer.getPassword().equals(password)) {
+        String storedPassword = customer.getPassword();
+        boolean passwordMatches = false;
+
+        if (storedPassword != null) {
+            if (storedPassword.startsWith("$2a$")
+                    || storedPassword.startsWith("$2b$")
+                    || storedPassword.startsWith("$2y$")) {
+                passwordMatches = passwordEncoder.matches(password, storedPassword);
+            } else if (storedPassword.equals(password)) {
+                passwordMatches = true;
+                customer.setPassword(passwordEncoder.encode(password));
+                customerRepository.save(customer);
+            }
+        }
+
+        if (!passwordMatches) {
             return error(HttpStatus.UNAUTHORIZED, "Incorrect password.");
         }
+
+        String token = customerJwtService.generateToken(customer);
 
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Login successful.",
                 "phone", customer.getPhone(),
-                "name", customer.getName() != null ? customer.getName() : ""
+                "name", customer.getName() != null ? customer.getName() : "",
+                "token", token,
+                "tokenType", "Bearer",
+                "expiresIn", customerJwtService.getTokenValiditySeconds()
         ));
     }
 

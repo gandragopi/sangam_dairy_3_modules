@@ -33,23 +33,18 @@ class CardPaymentScreen extends StatefulWidget {
 class _CardPaymentScreenState extends State<CardPaymentScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _cardNumberController =
-  TextEditingController();
+  final TextEditingController _cardNumberController = TextEditingController();
 
-  final TextEditingController _cardHolderController =
-  TextEditingController();
+  final TextEditingController _cardHolderController = TextEditingController();
 
-  final TextEditingController _expiryController =
-  TextEditingController();
+  final TextEditingController _expiryController = TextEditingController();
 
-  final TextEditingController _cvvController =
-  TextEditingController();
+  final TextEditingController _cvvController = TextEditingController();
 
   bool _isProcessing = false;
   bool _obscureCvv = true;
 
-  double get totalAmount =>
-      widget.subtotal + widget.deliveryCharge;
+  double get totalAmount => widget.subtotal + widget.deliveryCharge;
 
   @override
   void dispose() {
@@ -96,15 +91,35 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
       _isProcessing = true;
     });
 
-    final String paymentReference =
-    _generatePaymentReference();
+    final String paymentReference = _generatePaymentReference();
 
     try {
       // --------------------------------------------------
-      // STEP 1: CREATE PENDING PAYMENT IN BACKEND
-      // --------------------------------------------------
+      // STEP 1: CREATE ORDER WITH PENDING PAYMENT STATUS
+      final Map<String, dynamic> order = await OrderApiService.createOrder(
+        customerName: widget.customerName,
+        mobile: widget.mobile,
+        address: widget.address,
+        city: widget.city,
+        pincode: widget.pincode,
+        paymentMethod: 'Credit / Debit Card',
+        totalAmount: totalAmount,
+        items: widget.cartItems,
+        paymentStatus: 'PENDING',
+      );
+
+      if (!mounted) return;
+
+      // STEP 2: GET UNIQUE ORDER KEY
+      final String orderKey = order['orderKey']?.toString() ?? '';
+
+      if (orderKey.isEmpty) {
+        throw Exception('OrderKey was not returned by the backend.');
+      }
+
+      // STEP 3: CREATE PAYMENT USING UNIQUE ORDER KEY
       await PaymentApiService.createPayment(
-        orderKey: 'guest_cart',
+        orderKey: orderKey,
         paymentReference: paymentReference,
         amount: totalAmount,
         paymentMethod: 'Credit / Debit Card',
@@ -112,59 +127,29 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
 
       if (!mounted) return;
 
-      // --------------------------------------------------
-      // DEVELOPMENT PAYMENT PROCESSING SIMULATION
-      // --------------------------------------------------
-      await Future.delayed(
-        const Duration(seconds: 2),
-      );
+      await Future.delayed(const Duration(seconds: 2));
 
       if (!mounted) return;
 
-      // --------------------------------------------------
-      // STEP 2: MARK PAYMENT AS SUCCESS IN BACKEND
-      // --------------------------------------------------
-      final String transactionId =
-      _generateTransactionId();
+      // STEP 4: MARK PAYMENT AS SUCCESS
+      final String transactionId = _generateTransactionId();
 
       final Map<String, dynamic> paymentResult =
-      await PaymentApiService.markPaymentSuccess(
-        paymentReference: paymentReference,
-        transactionId: transactionId,
-      );
+          await PaymentApiService.markPaymentSuccess(
+            paymentReference: paymentReference,
+            transactionId: transactionId,
+          );
 
       if (!mounted) return;
 
-      final String paymentStatus =
-          paymentResult['status']?.toString() ?? '';
+      final String paymentStatus = paymentResult['status']?.toString() ?? '';
 
       if (paymentStatus != 'SUCCESS') {
-        throw Exception(
-          'Payment was not successful.',
-        );
+        throw Exception('Payment was not successful.');
       }
 
-      // --------------------------------------------------
-      // STEP 3: CREATE ORDER ONLY AFTER PAYMENT SUCCESS
-      // --------------------------------------------------
-      final Map<String, dynamic> order =
-      await OrderApiService.createOrder(
-        customerName: widget.customerName,
-        mobile: widget.mobile,
-        address: widget.address,
-        city: widget.city,
-        pincode: widget.pincode,
-        paymentMethod: 'Credit / Debit Card',
-      );
-
-      if (!mounted) return;
-
       final dynamic orderIdValue = order['id'];
-
-      final String orderId =
-          orderIdValue?.toString() ?? 'N/A';
-
-      // --------------------------------------------------
+      final String orderId = orderIdValue?.toString() ?? 'N/A';
       // STEP 4: PAYMENT SUCCESS MESSAGE
       // --------------------------------------------------
       await showDialog<void>(
@@ -177,24 +162,18 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
             ),
             title: const Row(
               children: [
-                Icon(
-                  Icons.check_circle,
-                  color: Color(0xFF087A35),
-                  size: 30,
-                ),
+                Icon(Icons.check_circle, color: Color(0xFF087A35), size: 30),
                 SizedBox(width: 10),
                 Text(
                   'Payment Successful',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
             ),
             content: Text(
               'Your card payment was successful.\n\n'
-                  'Transaction ID: $transactionId\n'
-                  'Order ID: $orderId',
+              'Transaction ID: $transactionId\n'
+              'Order ID: $orderId',
             ),
             actions: [
               TextButton(
@@ -273,10 +252,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(
-        icon,
-        color: const Color(0xFF087A35),
-      ),
+      prefixIcon: Icon(icon, color: const Color(0xFF087A35)),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: const Color(0xFFF6F9F6),
@@ -286,37 +262,27 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(
-          color: Colors.grey.shade300,
-        ),
+        borderSide: BorderSide(color: Colors.grey.shade300),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xFF087A35),
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: Color(0xFF087A35), width: 1.5),
       ),
     );
   }
 
   Widget _cardPreview() {
-    final String number =
-    _cardNumberController.text.trim();
+    final String number = _cardNumberController.text.trim();
 
     final String displayNumber = number.isEmpty
-        ? '•••• •••• •••• ••••'
+        ? 'â€¢â€¢â€¢â€¢ â€¢â€¢â€¢â€¢ â€¢â€¢â€¢â€¢ â€¢â€¢â€¢â€¢'
         : number;
 
-    final String holder =
-    _cardHolderController.text.trim().isEmpty
+    final String holder = _cardHolderController.text.trim().isEmpty
         ? 'CARD HOLDER'
-        : _cardHolderController.text
-        .trim()
-        .toUpperCase();
+        : _cardHolderController.text.trim().toUpperCase();
 
-    final String expiry =
-    _expiryController.text.trim().isEmpty
+    final String expiry = _expiryController.text.trim().isEmpty
         ? 'MM/YY'
         : _expiryController.text.trim();
 
@@ -325,10 +291,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF087A35),
-            Color(0xFF173B20),
-          ],
+          colors: [Color(0xFF087A35), Color(0xFF173B20)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -345,8 +308,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
-            mainAxisAlignment:
-            MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'SANGAM DAIRY',
@@ -356,11 +318,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                   fontSize: 16,
                 ),
               ),
-              Icon(
-                Icons.credit_card,
-                color: Colors.white,
-                size: 30,
-              ),
+              Icon(Icons.credit_card, color: Colors.white, size: 30),
             ],
           ),
           const SizedBox(height: 32),
@@ -375,19 +333,14 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
           ),
           const SizedBox(height: 25),
           Row(
-            mainAxisAlignment:
-            MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'CARD HOLDER',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 10,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 10),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -400,15 +353,11 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                 ],
               ),
               Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'EXPIRES',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 10,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 10),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -437,9 +386,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
         elevation: 0,
         title: const Text(
           'Card Payment',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -448,8 +395,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _cardPreview(),
 
@@ -471,18 +417,15 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                   keyboardType: TextInputType.number,
                   maxLength: 19,
                   onChanged: (value) {
-                    final String formatted =
-                    _formatCardNumber(value);
+                    final String formatted = _formatCardNumber(value);
 
                     if (formatted != value) {
-                      _cardNumberController.value =
-                          TextEditingValue(
-                            text: formatted,
-                            selection:
-                            TextSelection.collapsed(
-                              offset: formatted.length,
-                            ),
-                          );
+                      _cardNumberController.value = TextEditingValue(
+                        text: formatted,
+                        selection: TextSelection.collapsed(
+                          offset: formatted.length,
+                        ),
+                      );
                     }
 
                     setState(() {});
@@ -491,12 +434,9 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                     label: 'Card Number',
                     hint: '1234 5678 9012 3456',
                     icon: Icons.credit_card,
-                  ).copyWith(
-                    counterText: '',
-                  ),
+                  ).copyWith(counterText: ''),
                   validator: (value) {
-                    final String digits =
-                    (value ?? '').replaceAll(
+                    final String digits = (value ?? '').replaceAll(
                       RegExp(r'\D'),
                       '',
                     );
@@ -513,8 +453,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
 
                 TextFormField(
                   controller: _cardHolderController,
-                  textCapitalization:
-                  TextCapitalization.characters,
+                  textCapitalization: TextCapitalization.characters,
                   onChanged: (_) {
                     setState(() {});
                   },
@@ -524,8 +463,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                     icon: Icons.person_outline,
                   ),
                   validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Enter card holder name';
                     }
 
@@ -540,53 +478,40 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: _expiryController,
-                        keyboardType:
-                        TextInputType.number,
+                        keyboardType: TextInputType.number,
                         maxLength: 5,
                         onChanged: (value) {
-                          String digits =
-                          value.replaceAll(
-                            RegExp(r'\D'),
-                            '',
-                          );
+                          String digits = value.replaceAll(RegExp(r'\D'), '');
 
                           if (digits.length > 4) {
-                            digits =
-                                digits.substring(0, 4);
+                            digits = digits.substring(0, 4);
                           }
 
                           String formatted = digits;
 
                           if (digits.length > 2) {
                             formatted =
-                            '${digits.substring(0, 2)}/${digits.substring(2)}';
+                                '${digits.substring(0, 2)}/${digits.substring(2)}';
                           }
 
                           if (formatted != value) {
-                            _expiryController.value =
-                                TextEditingValue(
-                                  text: formatted,
-                                  selection:
-                                  TextSelection.collapsed(
-                                    offset:
-                                    formatted.length,
-                                  ),
-                                );
+                            _expiryController.value = TextEditingValue(
+                              text: formatted,
+                              selection: TextSelection.collapsed(
+                                offset: formatted.length,
+                              ),
+                            );
                           }
 
                           setState(() {});
                         },
-                        decoration:
-                        _inputDecoration(
+                        decoration: _inputDecoration(
                           label: 'Expiry',
                           hint: 'MM/YY',
                           icon: Icons.date_range,
-                        ).copyWith(
-                          counterText: '',
-                        ),
+                        ).copyWith(counterText: ''),
                         validator: (value) {
-                          final String text =
-                              value?.trim() ?? '';
+                          final String text = value?.trim() ?? '';
 
                           if (!RegExp(
                             r'^(0[1-9]|1[0-2])\/\d{2}$',
@@ -604,41 +529,31 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: _cvvController,
-                        keyboardType:
-                        TextInputType.number,
+                        keyboardType: TextInputType.number,
                         maxLength: 3,
                         obscureText: _obscureCvv,
-                        decoration:
-                        _inputDecoration(
+                        decoration: _inputDecoration(
                           label: 'CVV',
                           hint: '123',
                           icon: Icons.lock_outline,
                           suffixIcon: IconButton(
                             onPressed: () {
                               setState(() {
-                                _obscureCvv =
-                                !_obscureCvv;
+                                _obscureCvv = !_obscureCvv;
                               });
                             },
                             icon: Icon(
                               _obscureCvv
                                   ? Icons.visibility
                                   : Icons.visibility_off,
-                              color: const Color(
-                                0xFF087A35,
-                              ),
+                              color: const Color(0xFF087A35),
                             ),
                           ),
-                        ).copyWith(
-                          counterText: '',
-                        ),
+                        ).copyWith(counterText: ''),
                         validator: (value) {
-                          final String text =
-                              value?.trim() ?? '';
+                          final String text = value?.trim() ?? '';
 
-                          if (!RegExp(
-                            r'^\d{3}$',
-                          ).hasMatch(text)) {
+                          if (!RegExp(r'^\d{3}$').hasMatch(text)) {
                             return 'Enter 3-digit CVV';
                           }
 
@@ -656,38 +571,27 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius:
-                    BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Colors.grey.shade200,
-                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.grey.shade200),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
-                        Icons.lock,
-                        color: Color(0xFF087A35),
-                      ),
+                      const Icon(Icons.lock, color: Color(0xFF087A35)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
                               'Secure Payment',
-                              style: TextStyle(
-                                fontWeight:
-                                FontWeight.bold,
-                              ),
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Your card details are not '
-                                  'stored by Sangam Dairy.',
+                              'stored by Sangam Dairy.',
                               style: TextStyle(
-                                color:
-                                Colors.grey.shade600,
+                                color: Colors.grey.shade600,
                                 fontSize: 12,
                               ),
                             ),
@@ -704,12 +608,10 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE8F5E9),
-                    borderRadius:
-                    BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
-                    mainAxisAlignment:
-                    MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
                         'Total Amount',
@@ -719,7 +621,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                         ),
                       ),
                       Text(
-                        '₹${totalAmount.toStringAsFixed(2)}',
+                        'â‚¹${totalAmount.toStringAsFixed(2)}',
                         style: const TextStyle(
                           fontSize: 20,
                           color: Color(0xFF087A35),
@@ -736,53 +638,44 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                   width: double.infinity,
                   height: 54,
                   child: ElevatedButton(
-                    onPressed:
-                    _isProcessing
-                        ? null
-                        : _processCardPayment,
+                    onPressed: _isProcessing ? null : _processCardPayment,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                      const Color(0xFF087A35),
+                      backgroundColor: const Color(0xFF087A35),
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor:
-                      Colors.grey.shade400,
+                      disabledBackgroundColor: Colors.grey.shade400,
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                        BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(15),
                       ),
                     ),
                     child: _isProcessing
                         ? const Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: 22,
-                          height: 22,
-                          child:
-                          CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
-                        ),
-                        SizedBox(width: 12),
-                        Text(
-                          'Processing Payment...',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight:
-                            FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    )
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(width: 12),
+                              Text(
+                                'Processing Payment...',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          )
                         : Text(
-                      'Pay ₹${totalAmount.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                            'Pay â‚¹${totalAmount.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ),
 
@@ -791,10 +684,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
                 Center(
                   child: Text(
                     'Development payment flow',
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 11,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
                   ),
                 ),
               ],

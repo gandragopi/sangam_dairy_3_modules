@@ -1,6 +1,7 @@
 package com.sangam.sangamdairybackend.entity;
 
-import jakarta.persistence.*;
+
+import com.fasterxml.jackson.annotation.JsonProperty;import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @SuppressWarnings("all")
@@ -23,6 +24,7 @@ public class Customer {
     private LocalDateTime joinedDate = LocalDateTime.now();
     private Boolean active = true;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     public Customer() {

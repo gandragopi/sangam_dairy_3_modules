@@ -34,10 +34,10 @@ _OrderTrackingScreenState();
 
 class _OrderTrackingScreenState
 extends State<OrderTrackingScreen> {
-static const Color primaryGreen = Color(0xFF087A35);
-static const Color darkGreen = Color(0xFF173B20);
-static const Color lightGreen = Color(0xFFE8F5E9);
-static const Color pageBackground = Color(0xFFF6F9F6);
+static const Color primaryGreen = Color(0xFF7565B5);
+static const Color darkGreen = Color(0xFF4B3864);
+static const Color lightGreen = Color(0xFFF1E8FA);
+static const Color pageBackground = Color(0xFFFFFCF5);
 static const Color orange = Color(0xFFFFA916);
 static const Color cream = Color(0xFFFFFCF5);
 
@@ -277,26 +277,50 @@ Widget build(BuildContext context) {
 return Scaffold(
 backgroundColor: pageBackground,
 appBar: AppBar(
-backgroundColor: Colors.white,
-elevation: 0,
-centerTitle: true,
-leading: IconButton(
-icon: const Icon(
-Icons.arrow_back_ios_new,
-color: darkGreen,
-),
-onPressed: () => Navigator.pop(context),
-),
-title: const Text(
-'Order Tracking',
-style: TextStyle(
-color: darkGreen,
-fontSize: 20,
-fontWeight: FontWeight.w800,
-),
-),
-),
-body: SafeArea(
+        backgroundColor: const Color(0xFFF1E8FA),
+        elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: Color(0xFF4B3864),
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'Order Tracking',
+          style: TextStyle(
+            color: Color(0xFF4B3864),
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Container(
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Image.asset(
+                'assets/images/sangam_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.local_drink_rounded,
+                    color: Color(0xFF4B3864),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
 child: LayoutBuilder(
 builder: (context, constraints) {
 final isDesktop = constraints.maxWidth >= 900;
@@ -1808,13 +1832,13 @@ size.height * 0.24,
 );
 
 final Paint routeShadow = Paint()
-..color = const Color(0xFF087A35).withValues(alpha: 0.12)
+..color = const Color(0xFF7565B5).withValues(alpha: 0.12)
 ..style = PaintingStyle.stroke
 ..strokeWidth = 10
 ..strokeCap = StrokeCap.round;
 
 final Paint routePaint = Paint()
-..color = const Color(0xFF087A35)
+..color = const Color(0xFF7565B5)
 ..style = PaintingStyle.stroke
 ..strokeWidth = 5
 ..strokeCap = StrokeCap.round;
@@ -1826,14 +1850,14 @@ _drawMarker(
 canvas,
 Offset(size.width * 0.14, size.height * 0.76),
 Icons.storefront_rounded,
-const Color(0xFF087A35),
+const Color(0xFF7565B5),
 );
 
 _drawMarker(
 canvas,
 Offset(size.width * 0.88, size.height * 0.24),
 Icons.home_rounded,
-const Color(0xFF173B20),
+const Color(0xFF4B3864),
 );
 
 if (showPartner) {

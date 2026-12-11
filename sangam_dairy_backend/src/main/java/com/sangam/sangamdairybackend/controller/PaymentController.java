@@ -1,10 +1,12 @@
 package com.sangam.sangamdairybackend.controller;
 
 import com.sangam.sangamdairybackend.entity.Payment;
+import com.sangam.sangamdairybackend.entity.Order;
 import com.sangam.sangamdairybackend.repository.PaymentRepository;
 import com.sangam.sangamdairybackend.repository.OrderRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -40,9 +42,17 @@ public class PaymentController {
 
         String orderKey = request.getOrderKey().trim();
 
-        if (!orderRepository.existsByOrderKey(orderKey)) {
+        Order order = orderRepository.findByOrderKey(orderKey)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Order not found for the given order key."
+                ));
+
+        if (order.getTotalAmount() == null
+                || request.getAmount().compareTo(
+                        BigDecimal.valueOf(order.getTotalAmount())
+                ) != 0) {
             throw new IllegalArgumentException(
-                    "Order not found for the given order key."
+                    "Payment amount must match the order total."
             );
         }
 
@@ -124,6 +134,7 @@ public class PaymentController {
     // MARK PAYMENT AS SUCCESS
     // =========================================================
 
+    @Transactional
     @PostMapping("/{paymentReference}/success")
     public Payment markPaymentSuccess(
             @PathVariable String paymentReference,
@@ -133,7 +144,7 @@ public class PaymentController {
         Payment payment = paymentRepository
                 .findByPaymentReference(paymentReference)
                 .orElseThrow(() ->
-                        new RuntimeException(
+                        new java.util.NoSuchElementException(
                                 "Payment not found."
                         )
                 );
@@ -169,13 +180,26 @@ public class PaymentController {
                 LocalDateTime.now()
         );
 
-        return paymentRepository.save(payment);
+        Payment savedPayment = paymentRepository.save(payment);
+
+        Order order = orderRepository
+                .findByOrderKey(payment.getOrderKey())
+                .orElseThrow(() -> new java.util.NoSuchElementException("Order not found."));
+
+        order.setPaymentStatus("SUCCESS");
+        order.setTransactionId(transactionId);
+        order.setPaymentMethod(payment.getPaymentMethod());
+
+        orderRepository.save(order);
+
+        return savedPayment;
     }
 
     // =========================================================
     // MARK PAYMENT AS FAILED
     // =========================================================
 
+    @Transactional
     @PostMapping("/{paymentReference}/failed")
     public Payment markPaymentFailed(
             @PathVariable String paymentReference,
@@ -186,7 +210,7 @@ public class PaymentController {
         Payment payment = paymentRepository
                 .findByPaymentReference(paymentReference)
                 .orElseThrow(() ->
-                        new RuntimeException(
+                        new java.util.NoSuchElementException(
                                 "Payment not found."
                         )
                 );
@@ -215,7 +239,22 @@ public class PaymentController {
                 LocalDateTime.now()
         );
 
-        return paymentRepository.save(payment);
+        Payment savedPayment = paymentRepository.save(payment);
+
+        Order order = orderRepository
+                .findByOrderKey(payment.getOrderKey())
+                .orElseThrow(() -> new java.util.NoSuchElementException("Order not found."));
+
+        order.setPaymentStatus("FAILED");
+        order.setPaymentMethod(payment.getPaymentMethod());
+
+        if (payment.getTransactionId() != null) {
+            order.setTransactionId(payment.getTransactionId());
+        }
+
+        orderRepository.save(order);
+
+        return savedPayment;
     }
 
     // =========================================================

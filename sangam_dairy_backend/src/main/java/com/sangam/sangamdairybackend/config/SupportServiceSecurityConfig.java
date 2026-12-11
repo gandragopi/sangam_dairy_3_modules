@@ -137,15 +137,13 @@ public class SupportServiceSecurityConfig {
             .authorizeHttpRequests(auth ->
                 auth.anyRequest().authenticated()
             )
-            .oauth2ResourceServer(oauth2 ->
-                oauth2.jwt(Customizer.withDefaults())
-            );
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(supportJwtDecoder())));
 
         return http.build();
     }
 
     @Bean
-    @Order(2)
+    @Order(3)
     public SecurityFilterChain existingApiSecurity(
         HttpSecurity http
     ) throws Exception {
@@ -157,6 +155,7 @@ public class SupportServiceSecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
     .requestMatchers("/api/support/tickets/**").denyAll()
+    .requestMatchers("/api/internal/customers/**").denyAll()
     .anyRequest().permitAll()
 );
         return http.build();

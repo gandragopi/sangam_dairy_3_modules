@@ -1,3 +1,5 @@
+
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -21,6 +23,8 @@ class _ReferralScreenState extends State<ReferralScreen> {
   static const Color lightGreen = Color(0xFFE8F5E9);
   static const Color pageBackground = Color(0xFFF6F9F6);
   static const Color orange = Color(0xFFFFA916);
+  static const Color referralHeroStart = Color(0xFF514477);
+  static const Color referralHeroEnd = Color(0xFF7665B5);
 
   // ============================================================
   // STORAGE
@@ -341,14 +345,14 @@ class _ReferralScreenState extends State<ReferralScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF075C2A),
-            Color(0xFF087A35),
+            referralHeroStart,
+            referralHeroEnd,
           ],
         ),
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: primaryGreen.withValues(alpha: 0.18),
+            color: referralHeroEnd.withValues(alpha: 0.22),
             blurRadius: 22,
             offset: const Offset(0, 10),
           ),
@@ -367,7 +371,7 @@ class _ReferralScreenState extends State<ReferralScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
+                  color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: const Icon(
@@ -489,8 +493,8 @@ class _ReferralScreenState extends State<ReferralScreen> {
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: orange,
-                foregroundColor: darkGreen,
+                backgroundColor: const Color(0xFFEFEAF9),
+                foregroundColor: const Color(0xFF493D70),
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
@@ -938,55 +942,72 @@ class _ReferralScreenState extends State<ReferralScreen> {
                 // APP BAR
                 // ==================================================
 
+                // Header styled exactly like the My Orders screen.
                 Container(
-                  padding: EdgeInsets.fromLTRB(
-                    isDesktop ? 28 : 16,
-                    14,
-                    16,
-                    14,
-                  ),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    border: Border(
-                      bottom: BorderSide(
-                        color: Color(0xFFE4E9E5),
+                  width: double.infinity,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEEAF8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF7865B5).withValues(alpha: 0.12),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
                       ),
-                    ),
+                    ],
                   ),
-                  child: Row(
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      IconButton(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: darkGreen,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Expanded(
-                        child: Text(
-                          'Refer & Earn',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                            color: darkGreen,
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: Color(0xFF3F365F),
+                            size: 25,
                           ),
                         ),
                       ),
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: lightGreen,
-                          borderRadius:
-                          BorderRadius.circular(13),
+                      const Center(
+                        child: Text(
+                          'Refer & Earn',
+                          style: TextStyle(
+                            color: Color(0xFF493B70),
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.card_giftcard_rounded,
-                          color: primaryGreen,
-                          size: 22,
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFDCD3F0),
+                              ),
+                            ),
+                            child: Image.asset(
+                              'assets/images/sangam_logo.png',
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Icon(
+                                  Icons.local_drink_rounded,
+                                  color: Color(0xFF7867B5),
+                                );
+                              },
+                            ),
+                          ),
                         ),
                       ),
                     ],

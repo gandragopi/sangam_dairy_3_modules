@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/auth_api_service.dart';
 
 import '../home/home_screen.dart';
 
@@ -7,10 +8,10 @@ import '../home/home_screen.dart';
 // GLOBAL COLORS
 // ============================================================
 
-const Color primaryGreen = Color(0xFF087A35);
-const Color darkGreen = Color(0xFF173B20);
-const Color lightGreen = Color(0xFFE8F5E9);
-const Color cream = Color(0xFFFFFCF5);
+const Color primaryGreen = Color(0xFF0866D5);
+const Color darkGreen = Color(0xFF123B82);
+const Color lightGreen = Color(0xFFEAF4FF);
+const Color cream = Color(0xFFEAF6FF);
 const Color orange = Color(0xFFFFA916);
 const Color textGrey = Color(0xFF69736B);
 
@@ -53,6 +54,8 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _passwordController =
   TextEditingController();
 
+  final TextEditingController _confirmPasswordController = TextEditingController();
+
   // ============================================================
   // FOCUS NODES
   // ============================================================
@@ -64,12 +67,14 @@ class _SignupScreenState extends State<SignupScreen> {
   final FocusNode _mobileFocusNode = FocusNode();
 
   final FocusNode _passwordFocusNode = FocusNode();
+  final FocusNode _confirmPasswordFocusNode = FocusNode();
 
   // ============================================================
   // STATE
   // ============================================================
 
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   bool _isLoading = false;
 
@@ -192,11 +197,13 @@ class _SignupScreenState extends State<SignupScreen> {
     _emailController.dispose();
     _mobileController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
 
     _nameFocusNode.dispose();
     _emailFocusNode.dispose();
     _mobileFocusNode.dispose();
     _passwordFocusNode.dispose();
+    _confirmPasswordFocusNode.dispose();
 
     super.dispose();
   }
@@ -315,7 +322,19 @@ class _SignupScreenState extends State<SignupScreen> {
     }
 
     // ------------------------------------------------------------
-    // TERMS VALIDATION
+        if (_confirmPasswordController.text.isEmpty) {
+      _showMessage('Please confirm your password.');
+      _confirmPasswordFocusNode.requestFocus();
+      return;
+    }
+
+    if (password != _confirmPasswordController.text) {
+      _showMessage('Password and confirm password do not match.');
+      _confirmPasswordFocusNode.requestFocus();
+      return;
+    }
+
+// TERMS VALIDATION
     // ------------------------------------------------------------
 
     if (!_acceptedTerms) {
@@ -335,65 +354,36 @@ class _SignupScreenState extends State<SignupScreen> {
     });
 
     // ------------------------------------------------------------
-    // SAVE ACCOUNT LOCALLY
+    // REGISTER CUSTOMER AND LOGIN
     // ------------------------------------------------------------
 
     try {
+      await AuthApiService.registerCustomer(
+        name: name,
+        email: email,
+        phone: mobile,
+        password: password,
+      );
+
+      // Login after successful registration to store JWT securely.
+      await AuthApiService.loginWithPassword(
+        identifier: mobile,
+        password: password,
+      );
+
       final SharedPreferences prefs =
-      await SharedPreferences.getInstance();
+          await SharedPreferences.getInstance();
 
-      await prefs.setString(
-        'sangam_signup_name',
-        name,
-      );
+      await prefs.setString('sangam_signup_name', name);
+      await prefs.setString('sangam_customer_name', name);
+      await prefs.setString('sangam_signup_email', email);
+      await prefs.setString('sangam_customer_email', email);
+      await prefs.setString('sangam_signup_mobile', mobile);
+      await prefs.setBool('sangam_account_created', true);
+      await prefs.setString('sangam_customer_mobile', mobile);
+      await prefs.setBool('sangam_profile_completed', false);
 
-      await prefs.setString(
-        'sangam_customer_name',
-        name,
-      );
-
-      await prefs.setString(
-        'sangam_signup_email',
-        email,
-      );
-
-      await prefs.setString(
-        'sangam_customer_email',
-        email,
-      );
-
-      await prefs.setString(
-        'sangam_signup_mobile',
-        mobile,
-      );
-
-      await prefs.setString(
-        'sangam_signup_password',
-        password,
-      );
-
-      await prefs.setBool(
-        'sangam_account_created',
-        true,
-      );
-
-      await prefs.setString(
-        'sangam_customer_mobile',
-        mobile,
-      );
-
-      await prefs.setBool(
-        'sangam_profile_completed',
-        false,
-      );
-
-      await Future<void>.delayed(
-        const Duration(milliseconds: 700),
-      );
-
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
         _isLoading = false;
@@ -408,15 +398,13 @@ class _SignupScreenState extends State<SignupScreen> {
         const Duration(milliseconds: 500),
       );
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
+        MaterialPageRoute<void>(
           builder: (_) => const HomeScreen(),
         ),
-            (route) => false,
+        (route) => false,
       );
     } catch (_) {
       if (!mounted) {
@@ -605,6 +593,9 @@ class _SignupScreenState extends State<SignupScreen> {
 
         _buildPasswordStrength(),
 
+        const SizedBox(height: 16),
+        _buildConfirmPasswordField(),
+
         const SizedBox(height: 22),
 
         _buildTerms(),
@@ -699,6 +690,9 @@ class _SignupScreenState extends State<SignupScreen> {
           const SizedBox(height: 10),
 
           _buildPasswordStrength(),
+
+        const SizedBox(height: 16),
+        _buildConfirmPasswordField(),
 
           const SizedBox(height: 22),
 
@@ -872,6 +866,33 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   // ============================================================
+  // CONFIRM PASSWORD FIELD
+
+  Widget _buildConfirmPasswordField() {
+    return _buildTextField(
+      controller: _confirmPasswordController,
+      focusNode: _confirmPasswordFocusNode,
+      label: 'Confirm password',
+      hint: 'Re-enter your password',
+      icon: Icons.lock_outline_rounded,
+      obscureText: _obscureConfirmPassword,
+      keyboardType: TextInputType.visiblePassword,
+      textInputAction: TextInputAction.done,
+      suffixIcon: IconButton(
+        onPressed: () {
+          setState(() {
+            _obscureConfirmPassword = !_obscureConfirmPassword;
+          });
+        },
+        icon: Icon(
+          _obscureConfirmPassword
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
+        ),
+      ),
+      onSubmitted: (_) => _signup(),
+    );
+  }
   // COMMON TEXT FIELD
   // ============================================================
 

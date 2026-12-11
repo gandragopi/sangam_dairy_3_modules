@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'otp_screen.dart';
 import '../../services/auth_api_service.dart';
 import 'signup_screen.dart';
@@ -17,11 +18,11 @@ class _LoginScreenState extends State<LoginScreen> {
   // COLORS
   // ============================================================
 
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFEAF6EE);
-  static const Color cream = Color(0xFFFFFCF5);
-  static const Color orange = Color(0xFFFFAA16);
+  static const Color primaryGreen = Color(0xFF0875D1);
+  static const Color darkGreen = Color(0xFF173B68);
+  static const Color lightGreen = Color(0xFFEAF4FF);
+  static const Color cream = Color(0xFFFFFFFF);
+  static const Color orange = Color(0xFFFFB52E);
 
   // ============================================================
   // CONTROLLERS
@@ -100,6 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _loginWithMobilePassword() async {
     FocusScope.of(context).unfocus();
+
     final String mobile = _mobileController.text.trim();
     final String password = _passwordController.text;
 
@@ -108,11 +110,13 @@ class _LoginScreenState extends State<LoginScreen> {
       _mobileFocusNode.requestFocus();
       return;
     }
+
     if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
       _showMessage('Please enter a valid 10-digit mobile number.');
       _mobileFocusNode.requestFocus();
       return;
     }
+
     if (password.isEmpty) {
       _showMessage('Please enter your password.');
       _passwordFocusNode.requestFocus();
@@ -120,45 +124,51 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() => _isLoading = true);
+
     try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await AuthApiService.loginWithPassword(
+        identifier: mobile,
+        password: password,
+      );
 
-      final savedMobile = prefs.getString('sangam_signup_mobile');
-      final savedPassword = prefs.getString('sangam_signup_password');
-
-      // If registered credentials exist, verify against them
-      if (savedMobile != null && savedPassword != null) {
-        if (mobile != savedMobile || password != savedPassword) {
-          throw Exception('Invalid mobile number or password. Please check your credentials.');
-        }
-      } else {
-        // First login: save entered credentials locally
-        await prefs.setString('sangam_signup_mobile', mobile);
-        await prefs.setString('sangam_signup_password', password);
-      }
+      final SharedPreferences prefs =
+          await SharedPreferences.getInstance();
 
       await prefs.setBool('sangam_is_logged_in', true);
       await prefs.setString('sangam_customer_mobile', mobile);
 
-      // Ensure customer name is preserved
-      final signupName = prefs.getString('sangam_signup_name');
-      if (signupName != null && signupName.isNotEmpty) {
-        await prefs.setString('sangam_customer_name', signupName);
+      final customerName =
+          await const FlutterSecureStorage().read(
+        key: 'customer_name',
+      );
+
+      if (customerName != null && customerName.isNotEmpty) {
+        await prefs.setString('sangam_customer_name', customerName);
       }
 
+      // Remove old plaintext credentials after successful backend login.
+      await prefs.remove('sangam_signup_password');
+
       if (!mounted) return;
+
       setState(() => _isLoading = false);
+
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        MaterialPageRoute<void>(
+          builder: (_) => const HomeScreen(),
+        ),
         (route) => false,
       );
     } catch (error) {
       if (!mounted) return;
+
       setState(() => _isLoading = false);
-      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+
+      _showMessage(
+        error.toString().replaceFirst('Exception: ', ''),
+      );
     }
   }
-
   // ============================================================
   // EMAIL VALIDATION
   // ============================================================

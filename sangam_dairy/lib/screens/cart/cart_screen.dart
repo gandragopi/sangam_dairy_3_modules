@@ -11,13 +11,13 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color cream = Color(0xFFFFFCF5);
-  static const Color orange = Color(0xFFF28C28);
-  static const Color textDark = Color(0xFF18221B);
-  static const Color textGrey = Color(0xFF69736B);
+  static const Color primaryGreen = Color(0xFF5267C9);
+  static const Color darkGreen = Color(0xFF24345B);
+  static const Color lightGreen = Color(0xFFEEF1FF);
+  static const Color cream = Color(0xFFF6F8FF);
+  static const Color orange = Color(0xFF5267C9);
+  static const Color textDark = Color(0xFF202B49);
+  static const Color textGrey = Color(0xFF65708A);
 
   List<Map<String, dynamic>> _cartItems = [];
   bool _isLoading = true;

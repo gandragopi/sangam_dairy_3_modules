@@ -30,11 +30,11 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================
 
   static const Color primaryGreen = Color(0xFF087A35);
-  static const Color darkGreen = Color(0xFF173B20);
-  static const Color lightGreen = Color(0xFFE8F5E9);
-  static const Color pageBackground = Color(0xFFF6F9F6);
+  static const Color darkGreen = Color(0xFF102A56);
+  static const Color lightGreen = Color(0xFFE8F2FF);
+  static const Color pageBackground = Color(0xFFF6F9FF);
   static const Color orange = Color(0xFFFFA916);
-  static const Color textGrey = Color(0xFF69736B);
+  static const Color textGrey = Color(0xFF65738B);
 
   // ============================================================
   // CONTROLLERS
@@ -437,17 +437,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                         // SUBSCRIPTION
                         SliverToBoxAdapter(
-                          child: _buildSubscriptionCard(),
-                        ),
-
-                        // OFFERS & DEALS
-                        SliverToBoxAdapter(
-                          child: _buildOffersCard(),
-                        ),
-
-                        // REWARDS & GIFT CARDS (COMING SOON)
-                        SliverToBoxAdapter(
-                          child: _buildRewardsAndCouponsCard(),
+                          child: _buildPromotionalCards(),
                         ),
 
                         // ALL PRODUCTS HEADER
@@ -725,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         children: [
           SizedBox(
-            height: 205,
+            height: 190,
             child: PageView.builder(
               controller: _bannerController,
               itemCount: _banners.length,
@@ -782,12 +772,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
                               colors: [
-                                darkGreen.withValues(
-                                  alpha: 0.93,
-                                ),
-                                darkGreen.withValues(
-                                  alpha: 0.62,
-                                ),
+                                const Color(0xFF0B3B72).withValues(alpha: 0.78),
+                                const Color(0xFF0B3B72).withValues(alpha: 0.34),
                                 Colors.transparent,
                               ],
                             ),
@@ -902,10 +888,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         .toString(),
                                     style:
                                     const TextStyle(
-                                      color: darkGreen,
-                                      fontSize: 11,
-                                      fontWeight:
-                                      FontWeight.w900,
+                                      color: Color(0xFF0757B8), fontSize: 11, fontWeight: FontWeight.w900,
                                     ),
                                   ),
                                 ),
@@ -1071,10 +1054,10 @@ class _HomeScreenState extends State<HomeScreen> {
     required String subtitle,
   }) {
     return Container(
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: const Color(0xFFE3EAE4),
         ),
@@ -1085,13 +1068,13 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: lightGreen,
+              color: const Color(0xFFEAF3FF),
               borderRadius:
               BorderRadius.circular(12),
             ),
             child: Icon(
               icon,
-              color: primaryGreen,
+              color: const Color(0xFF1769C2),
               size: 20,
             ),
           ),
@@ -1111,9 +1094,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow:
                   TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: darkGreen,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF102A56),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.1,
                   ),
                 ),
 
@@ -1125,8 +1109,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow:
                   TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: textGrey,
-                    fontSize: 9,
+                    color: Color(0xFF34445D),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.05,
                   ),
                 ),
               ],
@@ -1214,6 +1200,33 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================
   // SUBSCRIPTION CARD
   // ============================================================
+
+  Widget _buildPromotionalCards() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 1050) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildSubscriptionCard()),
+                Expanded(child: _buildOffersCard()),
+                Expanded(child: _buildRewardsAndCouponsCard()),
+              ],
+            ),
+          );
+        }
+        return Column(
+          children: [
+            _buildSubscriptionCard(),
+            _buildOffersCard(),
+            _buildRewardsAndCouponsCard(),
+          ],
+        );
+      },
+    );
+  }
 
   Widget _buildSubscriptionCard() {
     return Padding(
@@ -1602,7 +1615,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFFE8F5E9),
+                  Color(0xFFE8F2FF),
                   Colors.white,
                 ],
               ),
@@ -2165,7 +2178,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 decoration:
                 BoxDecoration(
                   color: selected
-                      ? lightGreen
+                      ? const Color(0xFFE4F4E8)
                       : Colors.transparent,
                   borderRadius:
                   BorderRadius.circular(
@@ -2175,9 +2188,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Icon(
                   icon,
                   color: selected
-                      ? darkGreen
+                      ? primaryGreen
                       : const Color(
-                    0xFF536057,
+                    0xFF53627A,
                   ),
                   size: 21,
                 ),
@@ -2189,9 +2202,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 label,
                 style: TextStyle(
                   color: selected
-                      ? darkGreen
+                      ? primaryGreen
                       : const Color(
-                    0xFF536057,
+                    0xFF53627A,
                   ),
                   fontSize: 10,
                   fontWeight: selected
@@ -2226,13 +2239,13 @@ class _ProductGridCard extends StatelessWidget {
   Color(0xFF087A35);
 
   static const Color darkGreen =
-  Color(0xFF173B20);
+  Color(0xFF102A56);
 
   static const Color pageBackground =
-  Color(0xFFF6F9F6);
+  Color(0xFFF6F9FF);
 
   static const Color textGrey =
-  Color(0xFF69736B);
+  Color(0xFF65738B);
 
   double _getPrice() {
     final value = product['price'];
