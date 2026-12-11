@@ -1,4 +1,4 @@
-package com.example.sangam_dairy
+package com.sangamdairy
 
 import io.flutter.embedding.android.FlutterActivity
 
