@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -255,6 +256,28 @@ public class OrderService {
         response.setPaymentMethod(order.getPaymentMethod());
         response.setTransactionId(order.getTransactionId());
         response.setCreatedAt(order.getCreatedAt());
+
+        response.setOrderKey(order.getOrderKey());
+
+        BigDecimal subtotal = savedItems.stream()
+                .map(item -> item.getPrice().multiply(
+                        BigDecimal.valueOf(item.getQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal total = BigDecimal.valueOf(order.getTotalAmount());
+        response.setSubtotal(subtotal);
+        response.setDeliveryCharges(total.subtract(subtotal));
+
+        paymentRepository.findByOrderKey(order.getOrderKey())
+                .stream()
+                .max(Comparator
+                        .comparing(Payment::getUpdatedAt,
+                                Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(Payment::getCreatedAt,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .map(Payment::getPaymentReference)
+                .ifPresent(response::setPaymentReference);
+
 
         List<OrderResponse.OrderItemResponse> responseItems =
                 new ArrayList<>();

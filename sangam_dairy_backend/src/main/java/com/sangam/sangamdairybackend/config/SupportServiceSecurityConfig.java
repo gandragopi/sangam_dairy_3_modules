@@ -143,7 +143,7 @@ public class SupportServiceSecurityConfig {
     }
 
     @Bean
-    @Order(3)
+    @Order(4)
     public SecurityFilterChain existingApiSecurity(
         HttpSecurity http
     ) throws Exception {
@@ -161,3 +161,4 @@ public class SupportServiceSecurityConfig {
         return http.build();
     }
 }
+

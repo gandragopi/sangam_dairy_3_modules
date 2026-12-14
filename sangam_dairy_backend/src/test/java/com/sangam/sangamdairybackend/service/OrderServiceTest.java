@@ -151,6 +151,57 @@ Product firstProduct = mock(Product.class);
         assertEquals("Legacy Customer", response.getCustomerName());
     }
 
+    @Test
+    void shouldReturnCompleteOrderDetailsWithCalculatedAmountsAndPaymentReference() {
+        Order order = new Order();
+        order.setId(101L);
+        order.setCustomerName("Test Customer");
+        order.setCustomerPhone("9876543210");
+        order.setOrderKey("ORD-101");
+        order.setTotalAmount(110.0);
+        order.setStatus("PLACED");
+        order.setPaymentStatus("PENDING");
+        order.setPaymentMethod("Cash on Delivery");
+
+        OrderItem firstItem = new OrderItem();
+        firstItem.setOrderId(101L);
+        firstItem.setProductId(1L);
+        firstItem.setProductName("Badam Milk");
+        firstItem.setQuantity(2);
+        firstItem.setPrice(new BigDecimal("40.00"));
+
+        OrderItem secondItem = new OrderItem();
+        secondItem.setOrderId(101L);
+        secondItem.setProductId(3L);
+        secondItem.setProductName("Chocolate Milk");
+        secondItem.setQuantity(1);
+        secondItem.setPrice(new BigDecimal("30.00"));
+
+        Payment payment = new Payment();
+        payment.setPaymentReference("PAY-REF-101");
+        payment.setOrderKey("ORD-101");
+
+        when(orderRepository.findById(101L))
+                .thenReturn(Optional.of(order));
+
+        when(orderItemRepository.findByOrderId(101L))
+                .thenReturn(List.of(firstItem, secondItem));
+
+        when(paymentRepository.findByOrderKey("ORD-101"))
+                .thenReturn(List.of(payment));
+
+        OrderResponse response = orderService.getOrderDetails(101L);
+
+        assertEquals(101L, response.getId());
+        assertEquals("ORD-101", response.getOrderKey());
+        assertEquals("Test Customer", response.getCustomerName());
+        assertEquals(110.0, response.getTotalAmount());
+        assertEquals(new BigDecimal("110.00"), response.getSubtotal());
+        assertEquals(new BigDecimal("0.00"), response.getDeliveryCharges());
+        assertEquals("PAY-REF-101", response.getPaymentReference());
+        assertNotNull(response.getItems());
+        assertEquals(2, response.getItems().size());
+    }
     private OrderCreateRequest validRequest() {
         OrderCreateRequest request = new OrderCreateRequest();
         request.setCustomerName("Test Customer");

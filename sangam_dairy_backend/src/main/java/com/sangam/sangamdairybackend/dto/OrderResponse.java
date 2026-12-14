@@ -8,6 +8,10 @@ import java.util.List;
 public class OrderResponse {
 
     private Long id;
+    private String orderKey;
+    private BigDecimal subtotal;
+    private BigDecimal deliveryCharges;
+    private String paymentReference;
     private String customerName;
     private String customerPhone;
     private String deliveryAddress;
@@ -22,6 +26,14 @@ public class OrderResponse {
     public OrderResponse() {}
 
     public Long getId() { return id; }
+    public String getOrderKey() { return orderKey; }
+    public void setOrderKey(String orderKey) { this.orderKey = orderKey; }
+    public BigDecimal getSubtotal() { return subtotal; }
+    public void setSubtotal(BigDecimal subtotal) { this.subtotal = subtotal; }
+    public BigDecimal getDeliveryCharges() { return deliveryCharges; }
+    public void setDeliveryCharges(BigDecimal deliveryCharges) { this.deliveryCharges = deliveryCharges; }
+    public String getPaymentReference() { return paymentReference; }
+    public void setPaymentReference(String paymentReference) { this.paymentReference = paymentReference; }
     public void setId(Long id) { this.id = id; }
 
     public String getCustomerName() { return customerName; }

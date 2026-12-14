@@ -85,7 +85,7 @@ public class CustomerJwtSecurityConfig {
     }
 
     @Bean
-    @Order(2)
+    @Order(3)
     public SecurityFilterChain customerApiSecurity(
         HttpSecurity http,
         @Qualifier("customerJwtDecoder") JwtDecoder decoder
@@ -113,3 +113,4 @@ public class CustomerJwtSecurityConfig {
         return http.build();
     }
 }
+

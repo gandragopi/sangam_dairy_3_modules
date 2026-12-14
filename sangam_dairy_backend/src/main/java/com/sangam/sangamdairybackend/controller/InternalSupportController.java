@@ -72,11 +72,11 @@ public class InternalSupportController {
 
     // 4. Admin reply
     @PostMapping("/tickets/{id}/messages")
-    public SupportMessageResponse reply(
+    public org.springframework.http.ResponseEntity<SupportMessageResponse> reply(
             @PathVariable("id") Long ticketId,
             @Valid @RequestBody SupportReplyRequest request
     ) {
-        return supportManagementService.reply(ticketId, request);
+        return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(supportManagementService.reply(ticketId, request));
     }
 
     // 5. Update ticket status
