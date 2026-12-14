@@ -756,6 +756,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('sangam_is_logged_in', false);
 
+    // Forget this customer, so the next person to log in on this phone
+    // does not see their details or use their cart.
+    for (final key in const [
+      'sangam_customer_name',
+      'sangam_customer_email',
+      'sangam_customer_mobile',
+      'sangam_customer_address',
+      'sangam_customer_city',
+      'sangam_customer_pincode',
+      'sangam_profile_completed',
+      'sangam_signup_name',
+      'sangam_signup_email',
+      'sangam_signup_mobile',
+      'sangam_verified_email',
+      'sangam_email_verified',
+    ]) {
+      await prefs.remove(key);
+    }
+
     // Sign out of Google too, so the next Google login lets the user
     // choose an account again. Ignored if they did not use Google.
     try {

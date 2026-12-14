@@ -134,6 +134,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         city: widget.city,
         pincode: widget.pincode,
         paymentMethod: _selectedPayment,
+        deliveryCharge: _deliveryCharge,
       );
 
       final String orderId =

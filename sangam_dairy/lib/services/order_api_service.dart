@@ -1,16 +1,37 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/config/api_config.dart';
+import 'cart_service.dart';
 
 class OrderApiService {
   static String get baseUrl => ApiConfig.baseUrl;
-  static const String orderKey = 'guest_cart';
 
   // ============================================================
-  // CREATE ORDER
+  // CUSTOMER PHONE (ORDERS ARE SAVED AND LISTED BY IT)
   // ============================================================
 
+  /// Last 10 digits of [value], so "+91 98765 43210" matches "9876543210".
+  static String normalizePhone(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+    return digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+  }
+
+  /// The logged-in customer's mobile number, or '' if none is saved.
+  static Future<String> customerPhone() async {
+    final prefs = await SharedPreferences.getInstance();
+    return normalizePhone(prefs.getString('sangam_customer_mobile'));
+  }
+
+  // ============================================================
+  // CREATE ORDER FROM THE CART
+  // ============================================================
+
+  /// Places an order from the customer's cart. The backend takes the items
+  /// and prices from the saved cart, works out the total and empties the
+  /// cart.
   static Future<Map<String, dynamic>> createOrder({
     required String customerName,
     required String mobile,
@@ -18,33 +39,49 @@ class OrderApiService {
     required String city,
     required String pincode,
     required String paymentMethod,
+    double deliveryCharge = 0,
   }) async {
-    final fullAddress = [
+    final deliveryPhone = normalizePhone(mobile);
+    final accountPhone = await customerPhone();
+
+    // Orders are listed by the account's phone, so save them under it.
+    // A different delivery number is kept with the address.
+    final orderPhone = accountPhone.length == 10 ? accountPhone : deliveryPhone;
+
+    final addressParts = [
       address.trim(),
       city.trim(),
       pincode.trim(),
-    ].where((value) => value.isNotEmpty).join(', ');
+    ].where((value) => value.isNotEmpty).toList();
+    if (deliveryPhone.isNotEmpty && deliveryPhone != orderPhone) {
+      addressParts.add('Ph: $deliveryPhone');
+    }
 
     final response = await http.post(
-      Uri.parse('$baseUrl/api/orders'),
+      Uri.parse('$baseUrl/api/orders/checkout'),
       headers: const {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
       body: jsonEncode({
-        'orderKey': orderKey,
-        'customerName': customerName,
-        'phone': mobile,
-        'address': fullAddress,
+        'cartKey': await CartService.cartKey(),
+        'customerName': customerName.trim(),
+        'phone': orderPhone,
+        'address': addressParts.join(', '),
         'paymentMethod': paymentMethod,
+        'deliveryCharge': deliveryCharge,
       }),
     );
 
     if (response.statusCode != 200) {
-      throw Exception(
-        'Failed to create order. '
-            'Status: ${response.statusCode}',
-      );
+      String message = 'Failed to create order. Status: ${response.statusCode}';
+      try {
+        final dynamic body = jsonDecode(response.body);
+        if (body is Map && body['message'] != null) {
+          message = body['message'].toString();
+        }
+      } catch (_) {}
+      throw Exception(message);
     }
 
     final dynamic data = jsonDecode(response.body);
@@ -57,12 +94,17 @@ class OrderApiService {
   }
 
   // ============================================================
-  // GET ALL ORDERS
+  // GET THIS CUSTOMER'S ORDERS
   // ============================================================
 
   static Future<List<Map<String, dynamic>>> getOrders() async {
+    final phone = await customerPhone();
+    if (phone.length != 10) {
+      return [];
+    }
+
     final response = await http.get(
-      Uri.parse('$baseUrl/api/orders/$orderKey'),
+      Uri.parse('$baseUrl/api/orders/customer/$phone'),
       headers: const {
         'Accept': 'application/json',
       },
@@ -90,27 +132,21 @@ class OrderApiService {
 
       final order = Map<String, dynamic>.from(item);
 
-      final dynamic rawOrderId = order['id'];
-
-      if (rawOrderId == null) {
-        continue;
-      }
-
-      final int? orderId = int.tryParse(
-        rawOrderId.toString(),
-      );
-
-      if (orderId == null) {
+      // Order IDs are text, such as "ORD-1A2B3C4D".
+      final orderId = order['id']?.toString() ?? '';
+      if (orderId.isEmpty) {
         continue;
       }
 
       // Get products/items belonging to this order.
-      final items = await getOrderItems(orderId);
-
-      order['items'] = items;
+      order['items'] = await getOrderItems(orderId);
 
       orders.add(order);
     }
+
+    // Newest first.
+    orders.sort((a, b) => (b['createdAt']?.toString() ?? '')
+        .compareTo(a['createdAt']?.toString() ?? ''));
 
     return orders;
   }
@@ -120,10 +156,10 @@ class OrderApiService {
   // ============================================================
 
   static Future<List<Map<String, dynamic>>> getOrderItems(
-      int orderId,
+      String orderId,
       ) async {
     final response = await http.get(
-      Uri.parse('$baseUrl/api/orders/$orderId/items'),
+      Uri.parse('$baseUrl/api/orders/${Uri.encodeComponent(orderId)}/items'),
       headers: const {
         'Accept': 'application/json',
       },

@@ -104,7 +104,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
       // STEP 1: CREATE PENDING PAYMENT IN BACKEND
       // --------------------------------------------------
       await PaymentApiService.createPayment(
-        orderKey: 'guest_cart',
+        orderKey: await OrderApiService.customerPhone(),
         paymentReference: paymentReference,
         amount: totalAmount,
         paymentMethod: 'Credit / Debit Card',
@@ -155,6 +155,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
         city: widget.city,
         pincode: widget.pincode,
         paymentMethod: 'Credit / Debit Card',
+        deliveryCharge: widget.deliveryCharge,
       );
 
       if (!mounted) return;

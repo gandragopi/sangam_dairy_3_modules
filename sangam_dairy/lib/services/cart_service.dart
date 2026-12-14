@@ -1,7 +1,10 @@
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/config/api_config.dart';
 
 class CartService {
@@ -11,8 +14,48 @@ class CartService {
 
   static String get baseUrl => ApiConfig.baseUrl;
 
-  // Temporary guest cart. Replace with an authenticated user ID later.
-  static const String _cartKey = 'guest_cart';
+  // ============================================================
+  // CART KEY (ONE CART PER CUSTOMER)
+  // ============================================================
+
+  static const String _guestKeyPref = 'sangam_guest_cart_key';
+
+  /// The key the backend stores this customer's cart under.
+  ///
+  /// Every account has a mobile number, so that comes first; the email is
+  /// the fallback. With neither (not logged in) a random guest key is made
+  /// once per install, so guests never share a cart either.
+  static Future<String> cartKey() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final mobile = (prefs.getString('sangam_customer_mobile') ?? '')
+        .replaceAll(RegExp(r'\D'), '');
+    if (mobile.length >= 10) {
+      return 'cust_${mobile.substring(mobile.length - 10)}';
+    }
+
+    final email =
+        (prefs.getString('sangam_customer_email') ?? '').trim().toLowerCase();
+    if (email.isNotEmpty) {
+      return 'cust_$email';
+    }
+
+    var guestKey = prefs.getString(_guestKeyPref);
+    if (guestKey == null || guestKey.isEmpty) {
+      final random = Random.secure();
+      final suffix = List<String>.generate(
+        16,
+        (_) => random.nextInt(16).toRadixString(16),
+      ).join();
+      guestKey = 'guest_$suffix';
+      await prefs.setString(_guestKeyPref, guestKey);
+    }
+    return guestKey;
+  }
+
+  /// The cart key, made safe to put in a URL path.
+  static Future<String> _cartKeyForPath() async =>
+      Uri.encodeComponent(await cartKey());
 
   // ============================================================
   // GET CART
@@ -20,7 +63,7 @@ class CartService {
 
   static Future<List<Map<String, dynamic>>> getCart() async {
     final response = await http.get(
-      Uri.parse('$baseUrl/api/cart/$_cartKey'),
+      Uri.parse('$baseUrl/api/cart/${await _cartKeyForPath()}'),
       headers: const {
         'Accept': 'application/json',
       },
@@ -80,7 +123,7 @@ class CartService {
     }
 
     final Map<String, dynamic> body = {
-      'cartKey': _cartKey,
+      'cartKey': await cartKey(),
       'productId': productId,
       'productName': product['name']?.toString() ?? '',
       'image': product['image']?.toString() ?? '',
@@ -192,7 +235,7 @@ class CartService {
     }
 
     final response = await http.put(
-      Uri.parse('$baseUrl/api/cart/$id'),
+      Uri.parse('$baseUrl/api/cart/$id?cartKey=${await _cartKeyForPath()}'),
       headers: const {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
@@ -227,7 +270,7 @@ class CartService {
     }
 
     final response = await http.delete(
-      Uri.parse('$baseUrl/api/cart/$id'),
+      Uri.parse('$baseUrl/api/cart/$id?cartKey=${await _cartKeyForPath()}'),
       headers: const {
         'Accept': 'application/json',
       },
@@ -249,7 +292,7 @@ class CartService {
 
   static Future<void> clearCart() async {
     final response = await http.delete(
-      Uri.parse('$baseUrl/api/cart/clear/$_cartKey'),
+      Uri.parse('$baseUrl/api/cart/clear/${await _cartKeyForPath()}'),
       headers: const {
         'Accept': 'application/json',
       },

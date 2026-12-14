@@ -2,8 +2,32 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cart_service.dart';
+
 class WishlistService {
-  static const String _wishlistKey = 'sangam_dairy_wishlist';
+  // Wishlists used to be saved under this one key for everybody.
+  static const String _legacyWishlistKey = 'sangam_dairy_wishlist';
+
+  // ============================================================
+  // ONE WISHLIST PER CUSTOMER
+  // ============================================================
+
+  /// The preference key for the current customer's wishlist, built from the
+  /// same customer key the cart uses. A wishlist saved under the old shared
+  /// key is moved to the first customer who opens theirs.
+  static Future<String> _wishlistKey(SharedPreferences prefs) async {
+    final key = 'sangam_dairy_wishlist_${await CartService.cartKey()}';
+
+    final legacy = prefs.getStringList(_legacyWishlistKey);
+    if (legacy != null) {
+      if (!prefs.containsKey(key)) {
+        await prefs.setStringList(key, legacy);
+      }
+      await prefs.remove(_legacyWishlistKey);
+    }
+
+    return key;
+  }
 
   // ============================================================
   // GET SAVED WISHLIST
@@ -13,7 +37,7 @@ class WishlistService {
     final prefs = await SharedPreferences.getInstance();
 
     final List<String> savedList =
-        prefs.getStringList(_wishlistKey) ?? [];
+        prefs.getStringList(await _wishlistKey(prefs)) ?? [];
 
     return savedList.map((item) {
       final decoded = jsonDecode(item);
@@ -49,7 +73,7 @@ class WishlistService {
     final prefs = await SharedPreferences.getInstance();
 
     final List<String> savedList =
-        prefs.getStringList(_wishlistKey) ?? [];
+        prefs.getStringList(await _wishlistKey(prefs)) ?? [];
 
     final String productName =
         product['name']?.toString() ?? '';
@@ -73,7 +97,7 @@ class WishlistService {
     );
 
     await prefs.setStringList(
-      _wishlistKey,
+      await _wishlistKey(prefs),
       savedList,
     );
   }
@@ -88,7 +112,7 @@ class WishlistService {
     final prefs = await SharedPreferences.getInstance();
 
     final List<String> savedList =
-        prefs.getStringList(_wishlistKey) ?? [];
+        prefs.getStringList(await _wishlistKey(prefs)) ?? [];
 
     final String productName =
         product['name']?.toString() ?? '';
@@ -104,7 +128,7 @@ class WishlistService {
     });
 
     await prefs.setStringList(
-      _wishlistKey,
+      await _wishlistKey(prefs),
       savedList,
     );
   }
@@ -135,6 +159,6 @@ class WishlistService {
   static Future<void> clearWishlist() async {
     final prefs = await SharedPreferences.getInstance();
 
-    await prefs.remove(_wishlistKey);
+    await prefs.remove(await _wishlistKey(prefs));
   }
 }

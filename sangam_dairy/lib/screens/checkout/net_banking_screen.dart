@@ -569,7 +569,7 @@ try {
 // ----------------------------------------------------------
 
 await PaymentApiService.createPayment(
-orderKey: 'guest_cart',
+orderKey: await OrderApiService.customerPhone(),
 paymentReference: paymentReference,
 amount: widget.amount,
 paymentMethod: 'Net Banking',
@@ -617,6 +617,7 @@ address: widget.address,
 city: widget.city,
 pincode: widget.pincode,
 paymentMethod: 'Net Banking',
+deliveryCharge: widget.deliveryCharge,
 );
 
 final String orderId =

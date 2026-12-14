@@ -42,6 +42,10 @@ class _OrdersScreenState extends State<OrdersScreen>
 
   bool _isLoading = true;
 
+  // True when orders could not be loaded (e.g. no connection), so the
+  // screen says so instead of "No Orders Yet".
+  bool _loadFailed = false;
+
   int _selectedTab = 0;
 
   final List<String> _tabs = [
@@ -109,11 +113,14 @@ class _OrdersScreenState extends State<OrdersScreen>
           ..clear()
           ..addAll(cancelledOrderIds);
         _isLoading = false;
+        _loadFailed = false;
       });
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Orders load failed: $error');
       if (!mounted) return;
 
       setState(() {
+        _loadFailed = true;
         _orders = [];
         _reviews = {};
         _cancelledOrderIds.clear();
@@ -2104,16 +2111,17 @@ class _OrdersScreenState extends State<OrdersScreen>
               color: lightGreen,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons
-                  .shopping_bag_outlined,
+            child: Icon(
+              _loadFailed
+                  ? Icons.cloud_off_rounded
+                  : Icons.shopping_bag_outlined,
               color: primaryGreen,
               size: 44,
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'No Orders Yet',
+          Text(
+            _loadFailed ? 'Couldn\'t load your orders' : 'No Orders Yet',
             style: TextStyle(
               color: darkGreen,
               fontSize: 22,
@@ -2122,10 +2130,12 @@ class _OrdersScreenState extends State<OrdersScreen>
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Your Sangam Dairy orders will appear here.',
+          Text(
+            _loadFailed
+                ? 'Check your internet connection and try again.'
+                : 'Your Sangam Dairy orders will appear here.',
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: Colors.black54,
               fontSize: 13,
             ),
@@ -2133,6 +2143,11 @@ class _OrdersScreenState extends State<OrdersScreen>
           const SizedBox(height: 20),
           ElevatedButton(
             onPressed: () {
+              if (_loadFailed) {
+                setState(() => _isLoading = true);
+                _loadOrders();
+                return;
+              }
               Navigator.pop(context);
             },
             style:
@@ -2155,9 +2170,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                 ),
               ),
             ),
-            child: const Text(
-              'Start Shopping',
-              style: TextStyle(
+            child: Text(
+              _loadFailed ? 'Retry' : 'Start Shopping',
+              style: const TextStyle(
                 fontWeight:
                 FontWeight.w800,
               ),
