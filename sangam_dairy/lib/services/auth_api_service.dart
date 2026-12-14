@@ -80,6 +80,54 @@ class AuthApiService {
     }
   }
 
+  // Log in with mobile number and password (checked by the backend).
+  static Future<Map<String, dynamic>> loginWithPassword({
+    required String phone,
+    required String password,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/auth/login-password');
+
+    try {
+      final response = await http
+          .post(
+        uri,
+        headers: const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'phone': phone.trim(),
+          'password': password,
+        }),
+      )
+          .timeout(_timeout);
+
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        throw Exception(
+          'Invalid response from backend (${response.statusCode}).',
+        );
+      }
+
+      if (response.statusCode == 200 &&
+          decoded is Map<String, dynamic> &&
+          decoded['success'] == true) {
+        return decoded;
+      }
+
+      throw Exception(_message(response));
+    } on TimeoutException {
+      throw Exception('Login timed out. Please try again.');
+    } on http.ClientException catch (e) {
+      throw Exception(
+        'Cannot connect to backend. Check your internet connection. '
+            'Details: ${e.message}',
+      );
+    }
+  }
+
   // Request email OTP.
   static Future<void> requestEmailOtp(String email) async {
     final normalizedEmail = email.trim().toLowerCase();

@@ -104,6 +104,8 @@ class _OtpScreenState extends State<OtpScreen> {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setString('sangam_verified_email', email);
       await prefs.setBool('sangam_email_verified', true);
+      await prefs.setBool('sangam_is_logged_in', true);
+      await prefs.setString('sangam_customer_email', email);
       if (!mounted) return;
       _timer?.cancel();
       final bool profileCompleted = prefs.getBool('sangam_profile_completed') ?? false;

@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/auth_api_service.dart';
 
@@ -217,12 +218,25 @@ class _SignupScreenState extends State<SignupScreen> {
   // EMAIL VALIDATION
   // ============================================================
 
+  // Same rule as the backend's EMAIL_PATTERN, so an address the app
+  // accepts is never rejected by the server.
   bool _isValidEmail(String email) {
     final RegExp emailRegex = RegExp(
-      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+      r'^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
     );
 
     return emailRegex.hasMatch(email);
+  }
+
+  // Letters, spaces, dots, apostrophes and hyphens; at least 2 letters.
+  bool _isValidName(String name) {
+    return RegExp(r"^[A-Za-z][A-Za-z .'-]*[A-Za-z.]$").hasMatch(name) &&
+        name.replaceAll(RegExp(r'[^A-Za-z]'), '').length >= 2;
+  }
+
+  // Indian mobile numbers are 10 digits and start with 6, 7, 8 or 9.
+  bool _isValidMobile(String mobile) {
+    return RegExp(r'^[6-9][0-9]{9}$').hasMatch(mobile);
   }
 
   // ============================================================
@@ -230,15 +244,25 @@ class _SignupScreenState extends State<SignupScreen> {
   // ============================================================
 
   Future<void> _signup() async {
+    // The keyboard's Done key can call this while a request is running.
+    if (_isLoading) return;
+
     FocusScope.of(context).unfocus();
 
-    final String name = _nameController.text.trim();
-    final String email = _emailController.text.trim();
+    final String name =
+        _nameController.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final String email = _emailController.text.trim().toLowerCase();
     final String mobile = _mobileController.text.trim();
     final String password = _passwordController.text;
 
     if (name.isEmpty) {
       _showMessage('Please enter your full name.');
+      _nameFocusNode.requestFocus();
+      return;
+    }
+
+    if (!_isValidName(name)) {
+      _showMessage('Please enter a valid name using letters only.');
       _nameFocusNode.requestFocus();
       return;
     }
@@ -261,8 +285,10 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
-    if (!RegExp(r'^[0-9]{10}$').hasMatch(mobile)) {
-      _showMessage('Please enter a valid 10-digit mobile number.');
+    if (!_isValidMobile(mobile)) {
+      _showMessage(
+        'Please enter a valid 10-digit mobile number starting with 6-9.',
+      );
       _mobileFocusNode.requestFocus();
       return;
     }
@@ -273,8 +299,18 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
-    if (password.length < 6) {
-      _showMessage('Password must contain at least 6 characters.');
+    if (password != password.trim()) {
+      _showMessage('Password cannot start or end with a space.');
+      _passwordFocusNode.requestFocus();
+      return;
+    }
+
+    if (password.length < 8 ||
+        !RegExp(r'[A-Za-z]').hasMatch(password) ||
+        !RegExp(r'[0-9]').hasMatch(password)) {
+      _showMessage(
+        'Password must be at least 8 characters with a letter and a number.',
+      );
       _passwordFocusNode.requestFocus();
       return;
     }
@@ -309,26 +345,23 @@ class _SignupScreenState extends State<SignupScreen> {
         password: password,
       );
 
-      // Keep local values for the existing same-browser app flow.
       final SharedPreferences prefs =
       await SharedPreferences.getInstance();
 
       await prefs.setString('sangam_signup_name', name);
       await prefs.setString('sangam_signup_email', email);
       await prefs.setString('sangam_signup_mobile', mobile);
-      await prefs.setString('sangam_signup_password', password);
+      // The password is checked by the backend at login; never keep it
+      // on the phone. Also clear one saved by older versions of the app.
+      await prefs.remove('sangam_signup_password');
       await prefs.setBool('sangam_account_created', true);
       await prefs.setString('sangam_customer_mobile', mobile);
       await prefs.setBool('sangam_profile_completed', false);
+      await prefs.setBool('sangam_is_logged_in', true);
 
       // Save customer details used by the profile and customer screens.
       await prefs.setString('sangam_customer_name', name);
       await prefs.setString('sangam_customer_email', email);
-
-      // Allow the registration success state to settle before navigation.
-      await Future<void>.delayed(
-        const Duration(milliseconds: 700),
-      );
 
       if (!mounted) return;
 
@@ -716,6 +749,9 @@ class _SignupScreenState extends State<SignupScreen> {
       icon: Icons.person_outline_rounded,
       keyboardType: TextInputType.name,
       textInputAction: TextInputAction.next,
+      textCapitalization: TextCapitalization.words,
+      autofillHints: const [AutofillHints.name],
+      maxLength: 50,
       onSubmitted: (_) {
         _emailFocusNode.requestFocus();
       },
@@ -735,6 +771,8 @@ class _SignupScreenState extends State<SignupScreen> {
       icon: Icons.mail_outline_rounded,
       keyboardType: TextInputType.emailAddress,
       textInputAction: TextInputAction.next,
+      autofillHints: const [AutofillHints.email],
+      inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
       onSubmitted: (_) {
         _mobileFocusNode.requestFocus();
       },
@@ -750,10 +788,12 @@ class _SignupScreenState extends State<SignupScreen> {
       controller: _mobileController,
       focusNode: _mobileFocusNode,
       label: 'Mobile number',
-      hint: 'Enter mobile number',
+      hint: '10-digit mobile number',
       icon: Icons.phone_outlined,
-      keyboardType: TextInputType.phone,
+      keyboardType: TextInputType.number,
       textInputAction: TextInputAction.next,
+      autofillHints: const [AutofillHints.telephoneNumberNational],
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       maxLength: 10,
       onSubmitted: (_) {
         _passwordFocusNode.requestFocus();
@@ -773,7 +813,8 @@ class _SignupScreenState extends State<SignupScreen> {
       controller: _passwordController,
       focusNode: _passwordFocusNode,
       label: 'Password',
-      hint: 'Create a password',
+      hint: 'Create a password (min 8)',
+      autofillHints: const [AutofillHints.newPassword],
       icon: Icons.lock_outline_rounded,
       obscureText: _obscurePassword,
       keyboardType: TextInputType.visiblePassword,
@@ -859,6 +900,9 @@ class _SignupScreenState extends State<SignupScreen> {
     int? maxLength,
     bool focused = false,
     void Function(String)? onSubmitted,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    List<TextInputFormatter>? inputFormatters,
+    Iterable<String>? autofillHints,
   }) {
     return SizedBox(
       height: 52,
@@ -868,6 +912,11 @@ class _SignupScreenState extends State<SignupScreen> {
         obscureText: obscureText,
         keyboardType: keyboardType,
         textInputAction: textInputAction,
+        textCapitalization: textCapitalization,
+        inputFormatters: inputFormatters,
+        autofillHints: autofillHints,
+        autocorrect: !obscureText,
+        enableSuggestions: !obscureText,
         maxLength: maxLength,
         onSubmitted: onSubmitted,
         style: const TextStyle(

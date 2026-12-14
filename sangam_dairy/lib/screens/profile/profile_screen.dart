@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../auth/login_screen.dart';
 import '../notifications/notifications_screen.dart';
@@ -752,7 +753,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (shouldLogout != true) return;
 
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('sangam_is_logged_in', false);
+
+    // Sign out of Google too, so the next Google login lets the user
+    // choose an account again. Ignored if they did not use Google.
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+
     if (!mounted) return;
+
+    // Don't carry Home's messages (e.g. "Unable to refresh products")
+    // over to the login screen.
+    ScaffoldMessenger.of(context).clearSnackBars();
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(

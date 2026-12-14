@@ -457,18 +457,50 @@ public class AuthController {
 
         String phone = request.getPhone().trim();
         String password = request.getPassword().trim();
+        String name = request.getName() != null
+                ? request.getName().trim().replaceAll("\\s+", " ")
+                : "";
+        String email = request.getEmail() != null
+                ? request.getEmail().trim().toLowerCase(Locale.ROOT)
+                : "";
+
+        // Never trust the app alone: repeat its validation here.
+        if (name.length() < 2 || name.length() > 50) {
+            return error(HttpStatus.BAD_REQUEST, "Please enter your full name.");
+        }
+
+        if (!EMAIL_PATTERN.matcher(email).matches()) {
+            return error(HttpStatus.BAD_REQUEST, "Please enter a valid email address.");
+        }
+
+        if (!PHONE_PATTERN.matcher(phone).matches()) {
+            return error(HttpStatus.BAD_REQUEST, "Please enter a valid 10-digit mobile number.");
+        }
+
+        if (password.length() < 8) {
+            return error(HttpStatus.BAD_REQUEST, "Password must be at least 8 characters.");
+        }
 
         if (customerRepository.findByPhone(phone).isPresent()) {
             return error(
-                    HttpStatus.BAD_REQUEST,
-                    "User with this phone number already exists."
+                    HttpStatus.CONFLICT,
+                    "This mobile number is already registered. Please login."
+            );
+        }
+
+        // One account per email, so email OTP and Google login find exactly
+        // one customer.
+        if (customerRepository.findByEmail(email).isPresent()) {
+            return error(
+                    HttpStatus.CONFLICT,
+                    "This email is already registered. Please login."
             );
         }
 
         Customer customer = new Customer();
 
-        customer.setName(request.getName());
-        customer.setEmail(request.getEmail());
+        customer.setName(name);
+        customer.setEmail(email);
         customer.setPhone(phone);
         customer.setPassword(password);
 
@@ -506,7 +538,9 @@ public class AuthController {
         var customerOpt = customerRepository.findByPhone(identifier);
 
         if (customerOpt.isEmpty()) {
-            customerOpt = customerRepository.findByEmail(identifier);
+            customerOpt = customerRepository.findByEmail(
+                    identifier.toLowerCase(Locale.ROOT)
+            );
         }
 
         if (customerOpt.isEmpty()) {
@@ -517,6 +551,21 @@ public class AuthController {
         }
 
         Customer customer = customerOpt.get();
+
+        // Accounts created with Google have no password.
+        if (customer.getPassword() == null || customer.getPassword().isEmpty()) {
+            return error(
+                    HttpStatus.UNAUTHORIZED,
+                    "This account uses Google sign-in. Please continue with Google."
+            );
+        }
+
+        if (!customer.isActive()) {
+            return error(
+                    HttpStatus.FORBIDDEN,
+                    "Your account is inactive. Please contact support."
+            );
+        }
 
         if (!customer.getPassword().equals(password)) {
             return error(

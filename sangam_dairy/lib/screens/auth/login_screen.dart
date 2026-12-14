@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'otp_screen.dart';
 import '../../services/auth_api_service.dart';
@@ -87,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
           onError: (Object error) {
             if (!mounted) return;
             setState(() => _isGoogleLoading = false);
-            _showMessage('Google sign-in failed: $error');
+            _showGoogleError(error);
           },
         );
   }
@@ -154,29 +155,25 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
     try {
+      // The backend checks the password, so login works on any device,
+      // not only the one the account was created on.
+      final response = await AuthApiService.loginWithPassword(
+        phone: mobile,
+        password: password,
+      );
+
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-
-      // Only registered credentials are accepted. No default credentials.
-      final savedMobile = prefs.getString('sangam_signup_mobile');
-      final savedPassword = prefs.getString('sangam_signup_password');
-
-      if (savedMobile == null || savedPassword == null) {
-        throw Exception('Please register your account first.');
-      }
-
-      if (mobile != savedMobile || password != savedPassword) {
-        throw Exception(
-          'Invalid mobile number or password. Please check your credentials.',
-        );
-      }
-
+      // Older app versions kept the password on the phone; remove it.
+      await prefs.remove('sangam_signup_password');
       await prefs.setBool('sangam_is_logged_in', true);
-      await prefs.setString('sangam_customer_mobile', mobile);
+      await prefs.setString(
+        'sangam_customer_mobile',
+        response['phone']?.toString() ?? mobile,
+      );
 
-      // Ensure customer name is preserved
-      final signupName = prefs.getString('sangam_signup_name');
-      if (signupName != null && signupName.isNotEmpty) {
-        await prefs.setString('sangam_customer_name', signupName);
+      final name = (response['name']?.toString() ?? '').trim();
+      if (name.isNotEmpty) {
+        await prefs.setString('sangam_customer_name', name);
       }
 
       if (!mounted) return;
@@ -340,7 +337,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleGoogleSignIn(GoogleSignInAccount user) async {
-    if (_isLoading) return;
+    if (_isLoading) {
+      if (mounted) setState(() => _isGoogleLoading = false);
+      return;
+    }
 
     try {
       final String? idToken = user.authentication.idToken;
@@ -380,6 +380,19 @@ class _LoginScreenState extends State<LoginScreen> {
       final phone = response['phone']?.toString();
       if (phone != null && phone.isNotEmpty) {
         await prefs.setString('sangam_customer_mobile', phone);
+      }
+
+      // Profile, orders and checkout read the customer's name and email
+      // from here, so keep them in step with the Google account.
+      final name = (response['name']?.toString() ?? '').trim();
+      final email = (response['email']?.toString() ?? user.email).trim();
+      if (name.isNotEmpty) {
+        await prefs.setString('sangam_customer_name', name);
+      } else if ((user.displayName ?? '').isNotEmpty) {
+        await prefs.setString('sangam_customer_name', user.displayName!);
+      }
+      if (email.isNotEmpty) {
+        await prefs.setString('sangam_customer_email', email);
       }
 
       if (!mounted) return;
@@ -427,8 +440,45 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _isGoogleLoading = false);
-      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+      _showGoogleError(error);
     }
+  }
+
+  // Turns Google sign-in errors into a short message. Closing the
+  // account picker is not an error, so nothing is shown for it.
+  void _showGoogleError(Object error) {
+    debugPrint('Google sign-in error: $error');
+    if (error is GoogleSignInException) {
+      // Android reports a missing/mismatched OAuth client (package name or
+      // SHA-1 not registered in Google Cloud) as "canceled" with
+      // "[16] Account reauth failed", so it must not be silently ignored.
+      if ((error.description ?? '').contains('reauth failed')) {
+        _showMessage(
+          'Google sign-in is not set up for this app yet. '
+          'Please use email or mobile login.',
+        );
+        return;
+      }
+      switch (error.code) {
+        case GoogleSignInExceptionCode.canceled:
+        case GoogleSignInExceptionCode.interrupted:
+          return;
+        case GoogleSignInExceptionCode.clientConfigurationError:
+        case GoogleSignInExceptionCode.providerConfigurationError:
+          _showMessage(
+            'Google sign-in is not set up for this app yet. '
+            'Please use email or mobile login.',
+          );
+          return;
+        case GoogleSignInExceptionCode.uiUnavailable:
+          _showMessage('Google sign-in could not open. Please try again.');
+          return;
+        default:
+          _showMessage('Google sign-in failed. Please try again.');
+          return;
+      }
+    }
+    _showMessage(error.toString().replaceFirst('Exception: ', ''));
   }
 
   // ============================================================
@@ -933,8 +983,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextField(
       controller: _mobileController,
       focusNode: _mobileFocusNode,
-      keyboardType: TextInputType.phone,
+      keyboardType: TextInputType.number,
       textInputAction: TextInputAction.next,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       maxLength: 10,
       onSubmitted: (_) {
         _passwordFocusNode.requestFocus();

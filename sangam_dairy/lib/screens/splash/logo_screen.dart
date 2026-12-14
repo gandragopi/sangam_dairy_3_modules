@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../home/home_screen.dart';
 import 'splash_screen.dart';
 
 /// First screen of the app: shows the Sangam logo for 2 seconds,
@@ -91,7 +94,12 @@ class _LogoScreenState extends State<LogoScreen>
     }
   }
 
-  void _goToSplash() {
+  // Logged-in users go straight to Home; everyone else sees the
+  // Get Started screen and then login.
+  Future<void> _goToSplash() async {
+    final prefs = await SharedPreferences.getInstance();
+    final bool isLoggedIn = prefs.getBool('sangam_is_logged_in') ?? false;
+
     if (!mounted) {
       return;
     }
@@ -99,7 +107,8 @@ class _LogoScreenState extends State<LogoScreen>
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 500),
-        pageBuilder: (_, _, _) => const SplashScreen(),
+        pageBuilder: (_, _, _) =>
+            isLoggedIn ? const HomeScreen() : const SplashScreen(),
         transitionsBuilder: (_, animation, _, child) {
           return FadeTransition(opacity: animation, child: child);
         },
