@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/auth_api_service.dart';
 import '../customer/customer_details_screen.dart';
@@ -44,10 +45,15 @@ class _OtpScreenState extends State<OtpScreen> {
 
   Timer? _timer;
 
-  int _secondsRemaining = 60;
+  // Must match the backend's RESEND_COOLDOWN_SECONDS, or "Resend" is
+  // offered while the server still refuses it.
+  static const int _resendSeconds = 60;
+
+  int _secondsRemaining = _resendSeconds;
 
   bool _canResend = false;
   bool _isVerifying = false;
+  bool _isResending = false;
 
   // ============================================================
   // INIT
@@ -67,13 +73,17 @@ class _OtpScreenState extends State<OtpScreen> {
     _timer?.cancel();
 
     setState(() {
-      _secondsRemaining = 30;
+      _secondsRemaining = _resendSeconds;
       _canResend = false;
     });
 
     _timer = Timer.periodic(
       const Duration(seconds: 1),
           (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
         if (_secondsRemaining > 0) {
           setState(() {
             _secondsRemaining--;
@@ -94,18 +104,32 @@ class _OtpScreenState extends State<OtpScreen> {
   // ============================================================
 
   Future<void> _verifyOtp() async {
+    // Typing the 6th digit and tapping the button could both fire.
+    if (_isVerifying) return;
     final String otp = _otpController.text.trim();
-    final String email = widget.email?.trim() ?? '';
+    final String email = widget.email?.trim().toLowerCase() ?? '';
     if (email.isEmpty) { _showMessage('Email address is missing. Please go back and try again.'); return; }
     if (!RegExp(r'^\d{6}$').hasMatch(otp)) { _showMessage('Please enter the 6-digit OTP.'); return; }
+    FocusScope.of(context).unfocus();
     setState(() => _isVerifying = true);
     try {
-      await AuthApiService.verifyEmailOtp(email: email, otp: otp);
+      final response =
+          await AuthApiService.verifyEmailOtp(email: email, otp: otp);
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setString('sangam_verified_email', email);
       await prefs.setBool('sangam_email_verified', true);
       await prefs.setBool('sangam_is_logged_in', true);
       await prefs.setString('sangam_customer_email', email);
+
+      // A registered customer goes straight to Home with their details;
+      // a new email goes to the profile form.
+      if (response['customerExists'] == true) {
+        final name = (response['name']?.toString() ?? '').trim();
+        final phone = (response['phone']?.toString() ?? '').trim();
+        if (name.isNotEmpty) await prefs.setString('sangam_customer_name', name);
+        if (phone.isNotEmpty) await prefs.setString('sangam_customer_mobile', phone);
+        await prefs.setBool('sangam_profile_completed', true);
+      }
       if (!mounted) return;
       _timer?.cancel();
       final bool profileCompleted = prefs.getBool('sangam_profile_completed') ?? false;
@@ -115,6 +139,7 @@ class _OtpScreenState extends State<OtpScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+      _otpController.clear();
       _showMessage(error.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _isVerifying = false);
@@ -126,9 +151,10 @@ class _OtpScreenState extends State<OtpScreen> {
   // ============================================================
 
   Future<void> _resendOtp() async {
-    if (!_canResend) return;
+    if (!_canResend || _isResending) return;
     final String email = widget.email?.trim() ?? '';
     if (email.isEmpty) { _showMessage('Email address is missing.'); return; }
+    setState(() => _isResending = true);
     try {
       await AuthApiService.requestEmailOtp(email);
       if (!mounted) return;
@@ -137,6 +163,8 @@ class _OtpScreenState extends State<OtpScreen> {
       _showMessage('A new OTP has been sent to your email.');
     } catch (error) {
       if (mounted) _showMessage(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _isResending = false);
     }
   }
 
@@ -149,7 +177,9 @@ class _OtpScreenState extends State<OtpScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
@@ -379,9 +409,21 @@ class _OtpScreenState extends State<OtpScreen> {
                   ),
                   child: TextField(
                     controller: _otpController,
+                    autofocus: true,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
                     textAlign: TextAlign.center,
                     maxLength: 6,
+                    // Lets the keyboard suggest the code from the email/SMS.
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    // Verify as soon as all 6 digits are entered.
+                    onChanged: (value) {
+                      if (value.length == 6) _verifyOtp();
+                    },
+                    onSubmitted: (_) => _verifyOtp(),
                     style: const TextStyle(
                       color: darkGreen,
                       fontSize: 24,
@@ -464,9 +506,9 @@ class _OtpScreenState extends State<OtpScreen> {
                 Center(
                   child: _canResend
                       ? TextButton(
-                    onPressed: _resendOtp,
-                    child: const Text(
-                      'Resend OTP',
+                    onPressed: _isResending ? null : _resendOtp,
+                    child: Text(
+                      _isResending ? 'Sending…' : 'Resend OTP',
                       style: TextStyle(
                         color: primaryGreen,
                         fontSize: 14,

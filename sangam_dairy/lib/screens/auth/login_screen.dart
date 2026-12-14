@@ -110,8 +110,9 @@ class _LoginScreenState extends State<LoginScreen> {
   // ============================================================
 
   Future<void> _login() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
-    final String email = _emailController.text.trim();
+    final String email = _emailController.text.trim().toLowerCase();
     if (email.isEmpty) { _showMessage('Please enter your email address.'); _emailFocusNode.requestFocus(); return; }
     if (!_isValidEmail(email)) { _showMessage('Please enter a valid email address.'); _emailFocusNode.requestFocus(); return; }
 
@@ -124,7 +125,17 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+      final message = error.toString().replaceFirst('Exception: ', '');
+      // A code was sent less than 60 seconds ago (e.g. the user went back
+      // from the OTP screen): reopen the OTP screen instead of blocking.
+      if (message.contains('Please wait')) {
+        _showMessage('A code was already sent. Please check your email.');
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => OtpScreen(email: email)),
+        );
+        return;
+      }
+      _showMessage(message);
     }
   }
 
@@ -195,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isValidEmail(String email) {
     final RegExp emailRegex = RegExp(
-      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+      r'^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
     );
 
     return emailRegex.hasMatch(email);

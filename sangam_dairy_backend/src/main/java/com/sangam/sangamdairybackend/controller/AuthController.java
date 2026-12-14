@@ -61,6 +61,11 @@ public class AuthController {
     @Value("${spring.mail.username:gandragopigandra123@gmail.com}")
     private String fromEmail;
 
+    // Development only: logs OTPs and accepts the test code 123456.
+    // Must stay false (the default) on any server real users can reach.
+    @Value("${app.otp.dev-mode:false}")
+    private boolean otpDevMode;
+
     public AuthController(
             EmailOtpRepository emailOtpRepository,
             JavaMailSender mailSender,
@@ -266,9 +271,9 @@ public class AuthController {
                 secureRandom.nextInt(1_000_000)
         );
 
-        log.info("==================================================");
-        log.info(" [DEV OTP] Email: {} | OTP Code: {}", email, otp);
-        log.info("==================================================");
+        if (otpDevMode) {
+            log.info(" [DEV OTP] Email: {} | OTP Code: {}", email, otp);
+        }
 
         EmailOtp newOtp = new EmailOtp();
         newOtp.setEmail(email);
@@ -305,15 +310,22 @@ public class AuthController {
 
         } catch (Exception e) {
 
-            log.error(
-                    "Email OTP delivery failed (SMTP error). OTP generated & logged.",
-                    e
-            );
+            log.error("Email OTP delivery failed (SMTP error).", e);
 
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "message", "OTP generated successfully. Check your email or use test OTP (123456)."
-            ));
+            if (otpDevMode) {
+                return ResponseEntity.ok(Map.of(
+                        "success", true,
+                        "message", "Email not sent (dev mode). Use the OTP from the server log."
+                ));
+            }
+
+            // Don't let the cooldown block a retry for an email never sent.
+            emailOtpRepository.delete(newOtp);
+
+            return error(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Could not send the OTP email. Please try again in a few minutes."
+            );
         }
     }
 
@@ -353,15 +365,9 @@ public class AuthController {
             );
         }
 
-        // Existing test OTP behavior retained
-        if ("123456".equals(otp)) {
-
-            return ResponseEntity.ok(Map.of(
-                    "success", true,
-                    "verified", true,
-                    "email", email,
-                    "message", "Email OTP verified successfully."
-            ));
+        // Test code only in dev mode; otherwise it would open every account.
+        if (otpDevMode && "123456".equals(otp)) {
+            return otpVerified(email);
         }
 
         var result =
@@ -427,12 +433,34 @@ public class AuthController {
         savedOtp.setVerified(true);
         emailOtpRepository.save(savedOtp);
 
-        return ResponseEntity.ok(Map.of(
-                "success", true,
-                "verified", true,
-                "email", email,
-                "message", "Email OTP verified successfully."
-        ));
+        return otpVerified(email);
+    }
+
+    // Success response for a verified email. Tells the app whether a
+    // customer already exists, so it can go to Home instead of asking
+    // for profile details again.
+    private ResponseEntity<Map<String, Object>> otpVerified(String email) {
+        var customer = customerRepository.findByEmail(email);
+
+        if (customer.isPresent() && !customer.get().isActive()) {
+            return error(
+                    HttpStatus.FORBIDDEN,
+                    "Your account is inactive. Please contact support."
+            );
+        }
+
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("success", true);
+        body.put("verified", true);
+        body.put("email", email);
+        body.put("message", "Email OTP verified successfully.");
+        body.put("customerExists", customer.isPresent());
+        customer.ifPresent(c -> {
+            body.put("name", c.getName() != null ? c.getName() : "");
+            body.put("phone", c.getPhone() != null ? c.getPhone() : "");
+        });
+
+        return ResponseEntity.ok(body);
     }
 
     // ============================================================

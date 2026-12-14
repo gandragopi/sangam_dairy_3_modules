@@ -25,7 +25,7 @@ class AuthApiService {
       throw Exception('Please enter your full name.');
     }
     if (normalizedEmail.isEmpty ||
-        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizedEmail)) {
+        !RegExp(r'^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$').hasMatch(normalizedEmail)) {
       throw Exception('Please enter a valid email address.');
     }
     if (!RegExp(r'^[0-9]{10}$').hasMatch(normalizedPhone)) {
@@ -133,7 +133,7 @@ class AuthApiService {
     final normalizedEmail = email.trim().toLowerCase();
 
     if (normalizedEmail.isEmpty ||
-        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+        !RegExp(r'^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
             .hasMatch(normalizedEmail)) {
       throw Exception('Please enter a valid email address.');
     }

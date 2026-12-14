@@ -24,7 +24,7 @@ public class  MailConfig {
     @Value("${spring.mail.username:gandragopigandra123@gmail.com}")
     private String defaultUsername;
 
-    @Value("${spring.mail.password:vvnfbbauwhjrpfhv}")
+    @Value("${spring.mail.password:}")
     private String defaultPassword;
 
     @Bean
@@ -55,8 +55,9 @@ public class  MailConfig {
             mailSender.setPassword(cleanedPassword);
             log.info(" [MAIL CONFIG] SMTP Username loaded: {}, Password length: {}", username, cleanedPassword.length());
         } else {
-            mailSender.setPassword("vvnfbbauwhjrpfhv");
-            log.info(" [MAIL CONFIG] Using fallback SMTP App Password.");
+            // No password in code: set SPRING_MAIL_PASSWORD / SMTP_APP_PASSWORD
+            // or spring.mail.password in application.properties.
+            log.warn(" [MAIL CONFIG] No SMTP password configured; OTP emails will not be sent.");
         }
 
         Properties props = mailSender.getJavaMailProperties();
@@ -65,8 +66,8 @@ public class  MailConfig {
         props.put("mail.smtp.starttls.enable", "true");
         props.put("mail.smtp.starttls.required", "true");
         props.put("mail.smtp.ssl.protocols", "TLSv1.2 TLSv1.3");
-        props.put("mail.smtp.ssl.trust", "*");
-        props.put("mail.debug", "true");
+        props.put("mail.smtp.ssl.trust", host);
+        props.put("mail.debug", "false");
         props.put("mail.smtp.connectiontimeout", "5000");
         props.put("mail.smtp.timeout", "5000");
         props.put("mail.smtp.writetimeout", "5000");
