@@ -7,4 +7,8 @@ import java.util.Optional;
 @SuppressWarnings("all")
 public interface OfferRepository extends JpaRepository<Offer, Long> {
     Optional<Offer> findByCode(String code);
+
+    java.util.List<Offer> findAllByActiveTrue();
+
+    Optional<Offer> findByCodeAndActiveTrue(String code);
 }

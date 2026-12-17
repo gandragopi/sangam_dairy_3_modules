@@ -19,7 +19,7 @@ public class OfferController {
 
     @GetMapping
     public List<Offer> getAllOffers() {
-        return offerRepository.findAll();
+        return offerRepository.findAllByActiveTrue();
     }
 
     @PostMapping
@@ -29,7 +29,7 @@ public class OfferController {
 
     @GetMapping("/verify/{code}")
     public Offer verifyOffer(@PathVariable String code) {
-        return offerRepository.findByCode(code).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+        return offerRepository.findByCodeAndActiveTrue(code).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND,
                 "Offer not found."));
     }
