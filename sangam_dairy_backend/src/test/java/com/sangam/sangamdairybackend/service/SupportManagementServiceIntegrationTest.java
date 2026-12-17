@@ -49,8 +49,12 @@ class SupportManagementServiceIntegrationTest {
     @Autowired
     private SupportMessageRepository messageRepository;
 
-    @Autowired
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     private SupportTicketAuditRepository auditRepository;
+
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager
+            transactionManager;
 
     private SupportTicket createTicket(String status) {
         SupportTicket ticket = new SupportTicket();
@@ -383,6 +387,122 @@ class SupportManagementServiceIntegrationTest {
         assertTrue(ids.contains(earlier.getId()));
         assertTrue(ids.contains(end.getId()));
         assertFalse(ids.contains(after.getId()));
+    }
+
+
+    @Test
+    @Transactional(propagation =
+            org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void shouldRollBackStatusWhenAuditPersistenceFails() {
+
+        verifyAuditFailureRollback(false);
+    }
+
+    @Test
+    @Transactional(propagation =
+            org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void shouldRollBackAssignmentWhenAuditPersistenceFails() {
+
+        verifyAuditFailureRollback(true);
+    }
+
+    private void verifyAuditFailureRollback(boolean assignment) {
+
+        var transaction =
+                new org.springframework.transaction.support.TransactionTemplate(
+                        transactionManager
+                );
+
+        SupportTicket original = java.util.Objects.requireNonNull(
+                transaction.execute(status -> createTicket("OPEN"))
+        );
+
+        Long ticketId = original.getId();
+        String customerId = original.getCustomerId();
+
+        try {
+            var before = java.util.Objects.requireNonNull(
+                    transaction.execute(status ->
+                            ticketRepository.findById(ticketId).orElseThrow())
+            );
+
+            var failure = new IllegalStateException(
+                    "Synthetic audit persistence failure"
+            );
+
+            org.mockito.Mockito.doThrow(failure)
+                    .when(auditRepository)
+                    .save(org.mockito.ArgumentMatchers.any(
+                            com.sangam.sangamdairybackend.entity.SupportTicketAudit.class
+                    ));
+
+            var actual = assertThrows(
+                    IllegalStateException.class,
+                    () -> {
+                        if (assignment) {
+                            supportService.assignTicket(
+                                    ticketId,
+                                    new SupportAssignmentRequest(2001L, 1001L)
+                            );
+                        } else {
+                            supportService.updateStatus(
+                                    ticketId,
+                                    new SupportStatusRequest("IN_PROGRESS", 1001L)
+                            );
+                        }
+                    }
+            );
+
+            assertSame(failure, actual);
+
+            org.mockito.Mockito.verify(auditRepository)
+                    .save(org.mockito.ArgumentMatchers.any(
+                            com.sangam.sangamdairybackend.entity.SupportTicketAudit.class
+                    ));
+
+            transaction.executeWithoutResult(status -> {
+
+                SupportTicket persisted = ticketRepository
+                        .findById(ticketId)
+                        .orElseThrow();
+
+                assertEquals(before.getStatus(), persisted.getStatus());
+
+                assertEquals(
+                        before.getAssignedAdminId(),
+                        persisted.getAssignedAdminId()
+                );
+
+                assertEquals(
+                        before.getUpdatedAt(),
+                        persisted.getUpdatedAt()
+                );
+
+                assertTrue(auditRepository
+                        .findByTicketIdOrderByCreatedAtAscIdAsc(ticketId)
+                        .isEmpty());
+            });
+
+        } finally {
+
+            org.mockito.Mockito.reset(auditRepository);
+
+            transaction.executeWithoutResult(status -> {
+
+                auditRepository.deleteAll(
+                        auditRepository
+                                .findByTicketIdOrderByCreatedAtAscIdAsc(ticketId)
+                );
+
+                auditRepository.flush();
+
+                ticketRepository.deleteById(ticketId);
+                ticketRepository.flush();
+
+                customerRepository.deleteById(customerId);
+                customerRepository.flush();
+            });
+        }
     }
 
 }
