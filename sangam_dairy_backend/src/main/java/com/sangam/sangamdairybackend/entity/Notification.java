@@ -11,6 +11,10 @@ public class Notification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "customer_id", length = 255)
+    private String customerId;
+
     @Column(nullable = false)
     private String customerKey;
 
@@ -34,4 +38,12 @@ public class Notification {
     public String getMessage() { return message; } public void setMessage(String v) { message = v; }
     public boolean isReadStatus() { return readStatus; } public void setReadStatus(boolean v) { readStatus = v; }
     public LocalDateTime getCreatedAt() { return createdAt; } public void setCreatedAt(LocalDateTime v) { createdAt = v; }
+
+    public String getCustomerId() {
+        return this.customerId;
+    }
+
+    public void setCustomerId(String value) {
+        this.customerId = value;
+    }
 }

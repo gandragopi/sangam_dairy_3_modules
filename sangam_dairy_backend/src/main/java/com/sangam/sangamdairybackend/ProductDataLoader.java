@@ -1,119 +1,61 @@
 package com.sangam.sangamdairybackend;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sangam.sangamdairybackend.entity.Product;
-import com.sangam.sangamdairybackend.repository.ProductRepository;
+import com.sangam.sangamdairybackend.service.ProductCatalogImportService;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
-import java.util.*;
 
 @Component
+@Profile("local & !prod")
+@ConditionalOnProperty(
+        name = "app.seed.products.enabled",
+        havingValue = "true",
+        matchIfMissing = false
+)
 public class ProductDataLoader implements CommandLineRunner {
 
-    private final ProductRepository productRepository;
-    private final ObjectMapper objectMapper;
+    private static final Logger log =
+            LoggerFactory.getLogger(ProductDataLoader.class);
+
+    private final ProductCatalogImportService catalogImportService;
 
     public ProductDataLoader(
-            ProductRepository productRepository,
-            ObjectMapper objectMapper) {
-        this.productRepository = productRepository;
-        this.objectMapper = objectMapper;
+            ProductCatalogImportService catalogImportService) {
+
+        this.catalogImportService = catalogImportService;
     }
 
     @Override
-    @Transactional
     public void run(String... args) throws Exception {
 
-
-        // 2. Load products from products.json if missing
         ClassPathResource resource =
                 new ClassPathResource("products.json");
 
         if (!resource.exists()) {
+
             return;
         }
 
-        try (InputStream inputStream = resource.getInputStream()) {
+        ProductCatalogImportService.ImportResult result;
 
-            JsonNode products = objectMapper.readTree(inputStream);
+        try (InputStream inputStream =
+                     resource.getInputStream()) {
 
-            if (!products.isArray()) {
-                return;
-            }
-
-            int inserted = 0;
-            int skipped = 0;
-
-            for (JsonNode item : products) {
-
-                String name = text(item, "name");
-                String category = text(item, "category");
-
-                if (name == null || category == null
-                        || !item.hasNonNull("price")) {
-                    continue;
-                }
-
-                // Avoid duplicate products with the same name, category and pack size
-                String packSize = text(item, "packSize");
-
-                if (productRepository.existsByNameIgnoreCaseAndCategoryIgnoreCaseAndPackSizeIgnoreCase(
-                        name.trim(), category.trim(), packSize == null ? "" : packSize.trim())) {
-                    skipped++;
-                    continue;
-                }
-
-                Product product = new Product();
-
-                product.setName(name.trim());
-                product.setCategory(category.trim());
-                product.setImage(text(item, "image"));
-                product.setPrice(item.get("price").asDouble());
-                product.setPackSize(text(item, "packSize"));
-                product.setFat(text(item, "fat"));
-
-                String snf = text(item, "snf");
-                if (snf == null) {
-                    snf = text(item, "MSNF min");
-                }
-                product.setSnf(snf);
-
-                product.setShelfLife(text(item, "shelfLife"));
-                product.setStorage(text(item, "storage"));
-                product.setDescription(text(item, "description"));
-                product.setStockQuantity(100);
-
-                JsonNode variants = item.get("variants");
-                if (variants != null && !variants.isNull()) {
-                    product.setVariants(
-                            objectMapper.writeValueAsString(variants));
-                }
-
-                product.setActive(true);
-                productRepository.save(product);
-                inserted++;
-            }
-
-            System.out.println(
-                    "Product import complete. Inserted: " + inserted
-                            + ", skipped existing: " + skipped);
-        }
-    }
-
-
-    private String text(JsonNode node, String field) {
-        JsonNode value = node.get(field);
-
-        if (value == null || value.isNull()) {
-            return null;
+            result = catalogImportService.importCatalog(
+                    inputStream);
         }
 
-        String result = value.asText();
-        return result.isBlank() ? null : result;
+        log.info(
+                "Product import complete. Inserted: {}, skipped existing: {}",
+                result.inserted(),
+                result.skipped());
     }
 }

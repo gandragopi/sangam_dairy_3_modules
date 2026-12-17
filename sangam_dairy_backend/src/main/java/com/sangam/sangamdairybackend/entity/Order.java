@@ -8,6 +8,21 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "orders")
 public class Order {
+    @Column(
+            name = "customer_id",
+            length = 255
+    )
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String customerId;
+
+    public String getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(String customerId) {
+        this.customerId = customerId;
+    }
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

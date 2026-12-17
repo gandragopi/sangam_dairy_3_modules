@@ -1,38 +1,71 @@
 package com.sangam.sangamdairybackend.controller;
 
 import com.sangam.sangamdairybackend.entity.Notification;
-import com.sangam.sangamdairybackend.repository.NotificationRepository;
+import com.sangam.sangamdairybackend.service.CustomerNotificationService;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/notifications")
-@CrossOrigin(origins = "*")
-@SuppressWarnings("all")
 public class NotificationController {
 
-    private final NotificationRepository notificationRepository;
+    private final CustomerNotificationService notificationService;
 
-    public NotificationController(NotificationRepository notificationRepository) {
-        this.notificationRepository = notificationRepository;
+    public NotificationController(
+            CustomerNotificationService notificationService) {
+
+        this.notificationService = notificationService;
     }
 
     @GetMapping
-    public List<Notification> getNotifications(@RequestParam(required = false) String customerKey) {
-        if (customerKey == null || customerKey.trim().isEmpty()) {
-            return List.of();
-        }
-        return notificationRepository.findByCustomerKey(customerKey.trim());
+    public ResponseEntity<List<Notification>> getNotifications(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String customerKey) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(notificationService.getNotifications(
+                        jwt,
+                        customerKey
+                ));
     }
 
-    @PostMapping
-    public Notification createNotification(@RequestBody Notification notification) {
-        return notificationRepository.save(notification);
+    @GetMapping("/{customerKey}")
+    public ResponseEntity<List<Notification>> getNotificationsByKey(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String customerKey) {
+
+        return getNotifications(jwt, customerKey);
+    }
+
+    @PatchMapping("/{id}/read")
+    public ResponseEntity<Notification> markAsRead(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(notificationService.markAsRead(
+                        jwt,
+                        id
+                ));
     }
 
     @DeleteMapping("/{id}")
-    public void deleteNotification(@PathVariable Long id) {
-        notificationRepository.deleteById(id);
+    public ResponseEntity<Void> deleteNotification(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long id) {
+
+        notificationService.deleteNotification(jwt, id);
+
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .build();
     }
 }

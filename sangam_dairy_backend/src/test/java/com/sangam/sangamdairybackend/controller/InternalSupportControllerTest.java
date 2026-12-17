@@ -8,8 +8,8 @@ import com.sangam.sangamdairybackend.service.SupportManagementService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
@@ -36,7 +36,7 @@ class InternalSupportControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private SupportManagementService supportManagementService;
 
     @Test
@@ -199,4 +199,322 @@ class InternalSupportControllerTest {
         verify(supportManagementService)
             .getCustomerTickets("CUST-101", 0, 20);
     }
+
+    @Test
+    void acceptsAdminDateOnlyFilters() throws Exception {
+
+        mockMvc.perform(get("/api/internal/support/tickets")
+                .param("fromDate", "2026-12-16")
+                .param("toDate", "2026-12-16")
+                .param("page", "0")
+                .param("size", "20")
+                .with(jwt()))
+            .andExpect(status().isOk());
+
+        verify(supportManagementService).getTickets(
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                eq(java.time.LocalDate.of(2026, 12, 16)),
+                eq(java.time.LocalDate.of(2026, 12, 16)),
+                eq(0),
+                eq(20)
+        );
+    }
+
+    @Test
+    void rejectsInvalidDateFilter() throws Exception {
+
+        mockMvc.perform(get("/api/internal/support/tickets")
+                .param("fromDate", "invalid-date")
+                .with(jwt()))
+            .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(supportManagementService);
+    }
+
+    @Test
+    void rejectsInvalidCalendarDate() throws Exception {
+
+        mockMvc.perform(get("/api/internal/support/tickets")
+                .param("toDate", "2026-02-30")
+                .with(jwt()))
+            .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(supportManagementService);
+    }
+
+    @Test
+    void acceptsDateFilterWithoutEndDate() throws Exception {
+
+        mockMvc.perform(get("/api/internal/support/tickets")
+                .param("fromDate", "2026-12-16")
+                .with(jwt()))
+            .andExpect(status().isOk());
+
+        verify(supportManagementService).getTickets(
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                eq(java.time.LocalDate.of(2026, 12, 16)),
+                isNull(),
+                eq(0),
+                eq(20)
+        );
+    }
+
+    @Test
+    void acceptsDateFilterWithoutStartDate() throws Exception {
+
+        mockMvc.perform(get("/api/internal/support/tickets")
+                .param("toDate", "2026-12-16")
+                .with(jwt()))
+            .andExpect(status().isOk());
+
+        verify(supportManagementService).getTickets(
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                eq(java.time.LocalDate.of(2026, 12, 16)),
+                eq(0),
+                eq(20)
+        );
+    }
+
+
+
+    @org.springframework.beans.factory.annotation.Value(
+            "${support.service-jwt.secret}")
+    private String supportSigningSecret;
+
+    private java.util.Map<String, Object> validSupportClaims() {
+
+        java.time.Instant now = java.time.Instant.now();
+
+        java.util.Map<String, Object> claims =
+                new java.util.HashMap<>();
+
+        claims.put("iss", "test-support-issuer");
+        claims.put("sub", "test-support-service");
+        claims.put(
+                "aud",
+                java.util.List.of("test-support-audience")
+        );
+
+        claims.put("scope", "support:manage");
+        claims.put("iat", now);
+        claims.put("exp", now.plusSeconds(300));
+
+        return claims;
+    }
+
+    private String signSupportToken(
+            java.util.Map<String, Object> claims,
+            byte[] secret) {
+
+        var key = new javax.crypto.spec.SecretKeySpec(
+                secret,
+                "HmacSHA256"
+        );
+
+        var encoder =
+                new org.springframework.security.oauth2.jwt.NimbusJwtEncoder(
+                        new com.nimbusds.jose.jwk.source.ImmutableSecret<>(key)
+                );
+
+        var claimSet =
+                org.springframework.security.oauth2.jwt.JwtClaimsSet
+                        .builder()
+                        .claims(values -> values.putAll(claims))
+                        .build();
+
+        var header =
+                org.springframework.security.oauth2.jwt.JwsHeader
+                        .with(
+                                org.springframework.security.oauth2.jose.jws
+                                        .MacAlgorithm.HS256
+                        )
+                        .type("JWT")
+                        .build();
+
+        return encoder.encode(
+                org.springframework.security.oauth2.jwt.JwtEncoderParameters
+                        .from(header, claimSet)
+        ).getTokenValue();
+    }
+
+    private String signSupportToken(
+            java.util.Map<String, Object> claims) {
+
+        return signSupportToken(
+                claims,
+                java.util.Base64.getDecoder()
+                        .decode(supportSigningSecret)
+        );
+    }
+
+    private void assertSupportTokenRejected(String token)
+            throws Exception {
+
+        mockMvc.perform(
+                get("/api/internal/support/summary")
+                        .header("Authorization", "Bearer " + token)
+        ).andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(supportManagementService);
+    }
+
+    private void assertInvalidSupportClaim(
+            String name,
+            Object value) throws Exception {
+
+        var claims = validSupportClaims();
+
+        claims.put(name, value);
+
+        assertSupportTokenRejected(signSupportToken(claims));
+    }
+
+    private void assertMissingSupportClaim(String name)
+            throws Exception {
+
+        var claims = validSupportClaims();
+
+        claims.remove(name);
+
+        assertSupportTokenRejected(signSupportToken(claims));
+    }
+
+    @Test
+    void validSignedSupportTokenIsAccepted() throws Exception {
+
+        String token = signSupportToken(validSupportClaims());
+
+        mockMvc.perform(
+                get("/api/internal/support/summary")
+                        .header("Authorization", "Bearer " + token)
+        ).andExpect(status().isOk());
+
+        verify(supportManagementService).getSummary();
+    }
+
+    @Test
+    void invalidSupportTokenSignatureIsRejected()
+            throws Exception {
+
+        byte[] wrongSecret = java.util.Base64.getDecoder()
+                .decode(supportSigningSecret);
+
+        wrongSecret[0] ^= 1;
+
+        assertSupportTokenRejected(
+                signSupportToken(validSupportClaims(), wrongSecret)
+        );
+    }
+
+    @Test
+    void malformedSupportTokenIsRejected() throws Exception {
+
+        assertSupportTokenRejected("invalid.jwt.token");
+    }
+
+    @Test
+    void incorrectSupportIssuerIsRejected() throws Exception {
+
+        assertInvalidSupportClaim("iss", "incorrect-issuer");
+    }
+
+    @Test
+    void incorrectSupportAudienceIsRejected() throws Exception {
+
+        assertInvalidSupportClaim(
+                "aud",
+                java.util.List.of("incorrect-audience")
+        );
+    }
+
+    @Test
+    void incorrectSupportSubjectIsRejected() throws Exception {
+
+        assertInvalidSupportClaim("sub", "incorrect-service");
+    }
+
+    @Test
+    void incorrectSupportScopeIsRejected() throws Exception {
+
+        assertInvalidSupportClaim("scope", "products:read");
+    }
+
+    @Test
+    void additionalSupportScopeIsRejected() throws Exception {
+
+        assertInvalidSupportClaim(
+                "scope",
+                "support:manage products:write"
+        );
+    }
+
+    @Test
+    void missingSupportScopeIsRejected() throws Exception {
+
+        assertMissingSupportClaim("scope");
+    }
+
+    @Test
+    void missingSupportIssuedAtIsRejected() throws Exception {
+
+        assertMissingSupportClaim("iat");
+    }
+
+    @Test
+    void missingSupportExpirationIsRejected() throws Exception {
+
+        assertMissingSupportClaim("exp");
+    }
+
+    @Test
+    void expiredSupportTokenIsRejected() throws Exception {
+
+        var claims = validSupportClaims();
+
+        java.time.Instant now = java.time.Instant.now();
+
+        claims.put("iat", now.minusSeconds(420));
+        claims.put("exp", now.minusSeconds(120));
+
+        assertSupportTokenRejected(signSupportToken(claims));
+    }
+
+    @Test
+    void futureIssuedSupportTokenIsRejected() throws Exception {
+
+        var claims = validSupportClaims();
+
+        java.time.Instant issuedAt =
+                java.time.Instant.now().plusSeconds(120);
+
+        claims.put("iat", issuedAt);
+        claims.put("exp", issuedAt.plusSeconds(300));
+
+        assertSupportTokenRejected(signSupportToken(claims));
+    }
+
+    @Test
+    void excessiveSupportTokenLifetimeIsRejected()
+            throws Exception {
+
+        var claims = validSupportClaims();
+
+        java.time.Instant issuedAt = java.time.Instant.now();
+
+        claims.put("iat", issuedAt);
+        claims.put("exp", issuedAt.plusSeconds(301));
+
+        assertSupportTokenRejected(signSupportToken(claims));
+    }
+
 }

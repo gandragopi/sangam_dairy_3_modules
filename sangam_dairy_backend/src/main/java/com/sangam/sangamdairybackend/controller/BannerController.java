@@ -10,7 +10,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/banners")
-@CrossOrigin(origins = "*")
 @SuppressWarnings("all")
 public class BannerController {
 
@@ -22,12 +21,16 @@ public class BannerController {
 
     @GetMapping
     public List<Banner> getAllBanners() {
-        return bannerRepository.findAll();
+        return bannerRepository.findAll()
+                .stream()
+                .filter(item -> Boolean.TRUE.equals(item.getActive()))
+                .toList();
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Banner> getBannerById(@PathVariable String id) {
         return bannerRepository.findById(id)
+                .filter(item -> Boolean.TRUE.equals(item.getActive()))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -48,6 +51,7 @@ public class BannerController {
             @RequestBody Banner updatedBanner) {
 
         return bannerRepository.findById(id)
+                .filter(item -> Boolean.TRUE.equals(item.getActive()))
                 .map(existingBanner -> {
                     existingBanner.setTitle(updatedBanner.getTitle());
                     existingBanner.setSubtitle(updatedBanner.getSubtitle());

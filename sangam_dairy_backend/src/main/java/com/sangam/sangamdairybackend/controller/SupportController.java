@@ -1,105 +1,73 @@
 package com.sangam.sangamdairybackend.controller;
 
 import com.sangam.sangamdairybackend.entity.SupportMessage;
-import com.sangam.sangamdairybackend.repository.SupportMessageRepository;
+import com.sangam.sangamdairybackend.service.CustomerSupportService;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/support")
-@CrossOrigin(origins = "*")
-@SuppressWarnings("all")
 public class SupportController {
 
-    private final SupportMessageRepository supportMessageRepository;
+    private final CustomerSupportService supportService;
 
     public SupportController(
-            SupportMessageRepository supportMessageRepository
-    ) {
-        this.supportMessageRepository = supportMessageRepository;
+            CustomerSupportService supportService) {
+
+        this.supportService = supportService;
+    }
+
+    @GetMapping("/chat")
+    public ResponseEntity<List<SupportMessage>> getOwnMessages(
+            @AuthenticationPrincipal Jwt jwt) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(supportService.getChat(jwt, null));
     }
 
     @GetMapping("/chat/{customerKey}")
-    public List<SupportMessage> getMessages(
-            @PathVariable String customerKey
-    ) {
-        return supportMessageRepository
-                .findByCustomerKeyOrderByCreatedAtAsc(customerKey);
+    public ResponseEntity<List<SupportMessage>> getMessages(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String customerKey) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(supportService.getChat(jwt, customerKey));
     }
 
     @PostMapping("/chat")
-    public SupportMessage sendMessage(
-            @RequestBody ChatRequest request
-    ) {
+    public ResponseEntity<SupportMessage> sendMessage(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChatRequest request) {
 
-        if (request.getCustomerKey() == null
-                || request.getCustomerKey().trim().isEmpty()) {
-            throw new RuntimeException(
-                    "Customer key cannot be empty."
-            );
-        }
-
-        if (request.getMessage() == null
-                || request.getMessage().trim().isEmpty()) {
-            throw new RuntimeException(
-                    "Support message cannot be empty."
-            );
-        }
-
-        SupportMessage supportMessage = new SupportMessage();
-
-        supportMessage.setCustomerKey(
-                request.getCustomerKey().trim()
-        );
-
-        supportMessage.setMessage(
-                request.getMessage().trim()
-        );
-
-        supportMessage.setSender("CUSTOMER");
-
-        supportMessage.setCreatedAt(
-                LocalDateTime.now()
-        );
-
-        return supportMessageRepository.save(
-                supportMessage
-        );
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(supportService.sendChatMessage(
+                        jwt,
+                        request.customerKey(),
+                        request.message()
+                ));
     }
 
-    public static class ChatRequest {
+    public record ChatRequest(
 
-        private String customerKey;
-        private String message;
-        private String sender;
+            @Size(max = 255)
+            String customerKey,
 
-        public ChatRequest() {
-        }
-
-        public String getCustomerKey() {
-            return customerKey;
-        }
-
-        public void setCustomerKey(String customerKey) {
-            this.customerKey = customerKey;
-        }
-
-        public String getMessage() {
-            return message;
-        }
-
-        public void setMessage(String message) {
-            this.message = message;
-        }
-
-        public String getSender() {
-            return sender;
-        }
-
-        public void setSender(String sender) {
-            this.sender = sender;
-        }
+            @NotBlank
+            @Size(max = 5000)
+            String message
+    ) {
     }
 }

@@ -7,4 +7,7 @@ import java.util.List;
 @SuppressWarnings("all")
 public interface WalletTransactionRepository extends JpaRepository<WalletTransaction, Long> {
     List<WalletTransaction> findByCustomerKey(String customerKey);
+
+    java.util.List<WalletTransaction>
+        findByCustomerIdOrderByIdDesc(String customerId);
 }

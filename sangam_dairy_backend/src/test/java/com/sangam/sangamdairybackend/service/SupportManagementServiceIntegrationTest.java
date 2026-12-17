@@ -17,11 +17,19 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.springframework.test.context.ContextConfiguration(
+    initializers = com.sangam.sangamdairybackend.config.TestDatabaseSafetyInitializer.class
+)
 @SpringBootTest(properties = {
-    "spring.datasource.url=jdbc:postgresql://localhost:5432/sangam_dairy_integration_test",
-    "spring.datasource.username=postgres",
-    "spring.datasource.password=${DB_TEST_PASSWORD}",
-    "spring.flyway.enabled=false",
+    "spring.datasource.url=jdbc:postgresql://localhost:5432/sangam_dairy_customer_security_test",
+    "spring.datasource.username=sangam_dairy_customer_security_test_user",
+    "spring.datasource.password=${CUSTOMER_SECURITY_TEST_DB_PASSWORD}",
+    "spring.flyway.enabled=true",
+    "spring.flyway.clean-disabled=true",
+    "spring.flyway.validate-on-migrate=true",
+    "spring.flyway.baseline-on-migrate=false",
+    "spring.flyway.out-of-order=false",
+    "spring.sql.init.mode=never",
     "support.service-jwt.secret=U2FuZ2FtRGFpcnlJbnRlZ3JhdGlvblRlc3RTZWNyZXRLZXkzMkJ5dGVzISE=",
     "support.service-jwt.issuer=test-integration",
     "support.service-jwt.audience=test-integration-audience",
@@ -46,7 +54,9 @@ class SupportManagementServiceIntegrationTest {
 
     private SupportTicket createTicket(String status) {
         SupportTicket ticket = new SupportTicket();
-        ticket.setCustomerKey("support-service-test-" + UUID.randomUUID());
+        String customerId = createVerifiedCustomer();
+        ticket.setCustomerKey(customerId);
+        ticket.setCustomerId(customerId);
         ticket.setCategory("INTEGRATION_TEST");
         ticket.setSubject("Support service integration test");
         ticket.setDescription("Testing support business flow");
@@ -69,6 +79,7 @@ class SupportManagementServiceIntegrationTest {
         assertEquals(1, messages.size());
         assertEquals(ticket.getId(), messages.get(0).getTicketId());
         assertEquals(ticket.getCustomerKey(), messages.get(0).getCustomerKey());
+        assertEquals(ticket.getCustomerId(), messages.get(0).getCustomerId());
         assertEquals("ADMIN", messages.get(0).getSender());
         assertEquals(1001L, messages.get(0).getSenderAdminId());
         assertEquals("Integration test reply", messages.get(0).getMessage());
@@ -153,4 +164,225 @@ class SupportManagementServiceIntegrationTest {
                 .findByTicketIdOrderByCreatedAtAscIdAsc(ticket.getId())
                 .isEmpty());
     }
+
+    @Autowired
+    private com.sangam.sangamdairybackend.repository.CustomerRepository
+            customerRepository;
+
+    @Autowired
+    private com.sangam.sangamdairybackend.service.CustomerPasswordSecurityService
+            passwordSecurityService;
+
+    private String createVerifiedCustomer() {
+        return createVerifiedCustomer("Support Integration Customer");
+    }
+
+    private String createVerifiedCustomer(String customerName) {
+
+        String phone = "9" + String.format(
+                java.util.Locale.ROOT,
+                "%09d",
+                java.util.concurrent.ThreadLocalRandom.current()
+                        .nextInt(1000000000)
+        );
+
+        assertFalse(customerRepository.existsByPhone(phone));
+
+        var customer =
+                new com.sangam.sangamdairybackend.entity.Customer();
+
+        customer.setName(customerName);
+        customer.setPhone(phone);
+        customer.setEmail(UUID.randomUUID() + "@example.test");
+
+        customer.setPassword(
+                passwordSecurityService.encodeNewPassword(
+                        UUID.randomUUID().toString()
+                )
+        );
+
+        var now = java.time.Instant.now()
+                .truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+
+        customer.setActive(true);
+        customer.setEmailVerified(true);
+        customer.setEmailVerifiedAt(now);
+        customer.setMobileVerified(true);
+        customer.setMobileVerifiedAt(now);
+        customer.setPasswordChangedAt(now);
+        customer.setTokenVersion(0L);
+        customer.setTotalOrders(0);
+        customer.setTotalSpent(0.0);
+
+        return customerRepository.saveAndFlush(customer).getId();
+    }
+
+
+    private SupportTicket createTicketAt(
+            String subject,
+            String timestamp
+    ) {
+
+        String customerId = createVerifiedCustomer(subject);
+
+        SupportTicket ticket = new SupportTicket();
+
+        ticket.setCustomerId(customerId);
+        ticket.setCustomerKey(customerId);
+        ticket.setCategory("INTEGRATION_TEST");
+        ticket.setSubject(subject);
+        ticket.setDescription("Support timestamp boundary test");
+        ticket.setStatus("OPEN");
+
+        java.time.Instant instant =
+                java.time.Instant.parse(timestamp);
+
+        ticket.setCreatedAt(instant);
+        ticket.setUpdatedAt(instant);
+
+        return ticketRepository.saveAndFlush(ticket);
+    }
+
+    @Test
+    void shouldIncludeEntireBusinessDate() {
+
+        String marker = "DATE-" + UUID.randomUUID();
+
+        SupportTicket before = createTicketAt(
+                marker,
+                "2026-12-15T18:29:59.999999Z"
+        );
+
+        SupportTicket start = createTicketAt(
+                marker,
+                "2026-12-15T18:30:00Z"
+        );
+
+        SupportTicket middle = createTicketAt(
+                marker,
+                "2026-12-16T06:30:00Z"
+        );
+
+        SupportTicket end = createTicketAt(
+                marker,
+                "2026-12-16T18:29:59.999999Z"
+        );
+
+        SupportTicket after = createTicketAt(
+                marker,
+                "2026-12-16T18:30:00Z"
+        );
+
+        java.time.LocalDate date =
+                java.time.LocalDate.of(2026, 12, 16);
+
+        var result = supportService.getTickets(
+                null,
+                marker,
+                null,
+                null,
+                date,
+                date,
+                0,
+                20
+        );
+
+        var ids = result.content().stream()
+                .map(ticket -> ticket.id())
+                .toList();
+
+        assertEquals(3, ids.size());
+
+        assertTrue(ids.contains(start.getId()));
+        assertTrue(ids.contains(middle.getId()));
+        assertTrue(ids.contains(end.getId()));
+
+        assertFalse(ids.contains(before.getId()));
+        assertFalse(ids.contains(after.getId()));
+    }
+
+    @Test
+    void shouldApplyInclusiveStartDateWithoutEndDate() {
+
+        String marker = "FROM-" + UUID.randomUUID();
+
+        SupportTicket before = createTicketAt(
+                marker,
+                "2026-12-15T18:29:59.999999Z"
+        );
+
+        SupportTicket start = createTicketAt(
+                marker,
+                "2026-12-15T18:30:00Z"
+        );
+
+        SupportTicket later = createTicketAt(
+                marker,
+                "2026-12-17T00:00:00Z"
+        );
+
+        var result = supportService.getTickets(
+                null,
+                marker,
+                null,
+                null,
+                java.time.LocalDate.of(2026, 12, 16),
+                null,
+                0,
+                20
+        );
+
+        var ids = result.content().stream()
+                .map(ticket -> ticket.id())
+                .toList();
+
+        assertEquals(2, ids.size());
+
+        assertTrue(ids.contains(start.getId()));
+        assertTrue(ids.contains(later.getId()));
+        assertFalse(ids.contains(before.getId()));
+    }
+
+    @Test
+    void shouldApplyExclusiveNextDayWithoutStartDate() {
+
+        String marker = "TO-" + UUID.randomUUID();
+
+        SupportTicket earlier = createTicketAt(
+                marker,
+                "2026-12-15T00:00:00Z"
+        );
+
+        SupportTicket end = createTicketAt(
+                marker,
+                "2026-12-16T18:29:59.999999Z"
+        );
+
+        SupportTicket after = createTicketAt(
+                marker,
+                "2026-12-16T18:30:00Z"
+        );
+
+        var result = supportService.getTickets(
+                null,
+                marker,
+                null,
+                null,
+                null,
+                java.time.LocalDate.of(2026, 12, 16),
+                0,
+                20
+        );
+
+        var ids = result.content().stream()
+                .map(ticket -> ticket.id())
+                .toList();
+
+        assertEquals(2, ids.size());
+
+        assertTrue(ids.contains(earlier.getId()));
+        assertTrue(ids.contains(end.getId()));
+        assertFalse(ids.contains(after.getId()));
+    }
+
 }

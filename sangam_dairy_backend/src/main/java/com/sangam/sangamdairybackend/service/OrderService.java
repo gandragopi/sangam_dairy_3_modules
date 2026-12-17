@@ -1,7 +1,7 @@
 package com.sangam.sangamdairybackend.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import com.sangam.sangamdairybackend.dto.OrderCreateRequest;
@@ -45,12 +45,35 @@ public class OrderService {
         this.paymentRepository = paymentRepository;
     }
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private final ProductPricingService productPricingService = new ProductPricingService();
     private static final BigDecimal DELIVERY_FEE = new BigDecimal("40.00");
     private static final BigDecimal FREE_DELIVERY_THRESHOLD = new BigDecimal("500.00");
 
     @Transactional
-    public Order createOrder(OrderCreateRequest request) {
+    Order createOrder(OrderCreateRequest request) {
+
+        return createOrderInternal(request, null);
+    }
+
+    @Transactional
+    public Order createOwnedOrder(
+            OrderCreateRequest request,
+            String customerId) {
+
+        if (customerId == null || customerId.isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Customer authentication required."
+            );
+        }
+
+        return createOrderInternal(request, customerId);
+    }
+
+    private Order createOrderInternal(
+            OrderCreateRequest request,
+            String customerId) {
 
         if (request == null) {
             throw new IllegalArgumentException("Order request is required");
@@ -89,7 +112,7 @@ public class OrderService {
                 throw new IllegalArgumentException("Product is inactive: " + item.getProductId());
             }
 
-            BigDecimal actualPrice = resolveProductPrice(product, item.getPackSize());
+            BigDecimal actualPrice = productPricingService.resolveProductPrice(product, item.getPackSize());
 
             if (item.getPrice().compareTo(actualPrice) != 0) {
                 throw new IllegalArgumentException(
@@ -116,15 +139,35 @@ public class OrderService {
         }
 
         Order order = new Order();
+        order.setCustomerId(customerId);
         order.setCustomerName(request.getCustomerName());
         order.setCustomerPhone(request.getPhone());
         order.setDeliveryAddress(request.getAddress());
         order.setTotalAmount(calculatedTotal.doubleValue());
         order.setPaymentMethod(request.getPaymentMethod());
-        order.setPaymentStatus(request.getPaymentStatus() == null
-                ? "PENDING" : request.getPaymentStatus());
-        order.setTransactionId(request.getTransactionId());
+        if (customerId != null) {
+
+            order.setPaymentStatus("PENDING");
+            order.setTransactionId(null);
+
+        } else {
+
+            order.setPaymentStatus(
+                    request.getPaymentStatus() == null
+                            ? "PENDING"
+                            : request.getPaymentStatus()
+            );
+
+            order.setTransactionId(
+                    request.getTransactionId()
+            );
+        }
         String requestedOrderKey = request.getOrderKey();
+
+        if (customerId != null) {
+
+            requestedOrderKey = generateUniqueOrderKey();
+        }
         if (requestedOrderKey == null ||
                 requestedOrderKey.trim().isEmpty() ||
                 "guest_cart".equalsIgnoreCase(requestedOrderKey.trim())) {
@@ -148,7 +191,11 @@ public class OrderService {
             item.setProductName(product.getName());
             item.setQuantity(itemRequest.getQuantity());
             item.setPrice(verifiedPrices.get(i));
-            item.setImage(itemRequest.getImage());
+            item.setImage(
+                    customerId != null
+                            ? product.getImage()
+                            : itemRequest.getImage()
+            );
             item.setPackSize(itemRequest.getPackSize());
             orderItems.add(item);
         }
@@ -162,15 +209,37 @@ public class OrderService {
             Payment payment = new Payment();
             LocalDateTime paymentTime = LocalDateTime.now();
 
+            if (customerId != null) {
+
+                payment.setOrderId(savedOrder.getId());
+
+                payment.setPaymentReference(
+                        generateUniquePaymentReference(
+                                savedOrder.getId()
+                        )
+                );
+
+            } else {
+
+                payment.setPaymentReference(
+                        "PAY-" + savedOrder.getId() + "-" +
+                        UUID.randomUUID().toString()
+                );
+            }
+
             payment.setOrderKey(savedOrder.getOrderKey());
-            payment.setPaymentReference(
-                    "PAY-" + savedOrder.getId() + "-" +
-                    UUID.randomUUID().toString()
-            );
             payment.setAmount(calculatedTotal);
             payment.setPaymentMethod(savedOrder.getPaymentMethod());
-            payment.setStatus(savedOrder.getPaymentStatus());
-            payment.setTransactionId(savedOrder.getTransactionId());
+            if (customerId != null) {
+
+                payment.setStatus("PENDING");
+                payment.setTransactionId(null);
+
+            } else {
+
+                payment.setStatus(savedOrder.getPaymentStatus());
+                payment.setTransactionId(savedOrder.getTransactionId());
+            }
             payment.setCreatedAt(paymentTime);
             payment.setUpdatedAt(paymentTime);
 
@@ -180,57 +249,77 @@ public class OrderService {
         return savedOrder;
     }
 
-    private BigDecimal resolveProductPrice(Product product, String requestedPackSize) {
-        String requested = normalizePackSize(requestedPackSize);
+    private String generateUniquePaymentReference(
+            Long orderId) {
 
-        if (product.getVariants() != null && !product.getVariants().trim().isEmpty()) {
-            try {
-                JsonNode variants = OBJECT_MAPPER.readTree(product.getVariants());
+        if (orderId == null || orderId <= 0) {
 
-                if (variants.isArray()) {
-                    for (JsonNode variant : variants) {
-                        JsonNode packNode = variant.hasNonNull("packSize")
-                                ? variant.get("packSize") : variant.get("label");
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Unable to create payment."
+            );
+        }
 
-                        if (packNode != null &&
-                                normalizePackSize(packNode.asText()).equals(requested)) {
-                            JsonNode priceNode = variant.get("price");
+        for (int attempt = 0; attempt < 5; attempt++) {
 
-                            if (priceNode == null || !priceNode.isNumber()) {
-                                throw new IllegalArgumentException("Invalid product variant price");
-                            }
+            String reference =
+                    "PAY-" + orderId + "-" + UUID.randomUUID();
 
-                            BigDecimal price = priceNode.decimalValue();
-                            if (price.signum() <= 0) {
-                                throw new IllegalArgumentException("Invalid product variant price");
-                            }
-                            return price.setScale(2, RoundingMode.HALF_UP);
-                        }
-                    }
-                }
-            } catch (IllegalArgumentException ex) {
-                throw ex;
-            } catch (Exception ex) {
-                throw new IllegalArgumentException("Product variant data is invalid");
+            if (!paymentRepository
+                    .existsByPaymentReference(reference)) {
+
+                return reference;
             }
-
-            throw new IllegalArgumentException(
-                    "Invalid pack size for product: " + product.getName());
         }
 
-        if (product.getPackSize() == null ||
-                !normalizePackSize(product.getPackSize()).equals(requested) ||
-                product.getPrice() == null || product.getPrice() <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid pack size or price for product: " + product.getName());
-        }
-
-        return BigDecimal.valueOf(product.getPrice())
-                .setScale(2, RoundingMode.HALF_UP);
+        throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Unable to create payment."
+        );
     }
 
-    private String normalizePackSize(String packSize) {
-        return packSize == null ? "" : packSize.replaceAll("\\s+", "").toUpperCase();
+    private String generateUniqueOrderKey() {
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+
+            String key = "ORD-" + UUID.randomUUID();
+
+            if (!orderRepository.existsByOrderKey(key)
+                    && paymentRepository.findByOrderKey(key).isEmpty()) {
+
+                return key;
+            }
+        }
+
+        throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Unable to create order."
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOwnedOrderDetails(
+            Long orderId,
+            String customerId) {
+
+        if (customerId == null || customerId.isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Customer authentication required."
+            );
+        }
+
+        Order order = orderRepository
+                .findByIdAndCustomerId(orderId, customerId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Order not found."
+                        )
+                );
+
+        return buildOrderDetails(order);
     }
 
     @Transactional(readOnly = true)
@@ -240,6 +329,13 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Order not found: " + orderId));
+
+        return buildOrderDetails(order);
+    }
+
+    private OrderResponse buildOrderDetails(Order order) {
+
+        Long orderId = order.getId();
 
         List<OrderItem> savedItems =
                 orderItemRepository.findByOrderId(orderId);
@@ -268,15 +364,35 @@ public class OrderService {
         response.setSubtotal(subtotal);
         response.setDeliveryCharges(total.subtract(subtotal));
 
-        paymentRepository.findByOrderKey(order.getOrderKey())
-                .stream()
-                .max(Comparator
-                        .comparing(Payment::getUpdatedAt,
-                                Comparator.nullsFirst(Comparator.naturalOrder()))
-                        .thenComparing(Payment::getCreatedAt,
-                                Comparator.nullsFirst(Comparator.naturalOrder())))
-                .map(Payment::getPaymentReference)
-                .ifPresent(response::setPaymentReference);
+        if (order.getCustomerId() != null) {
+
+            paymentRepository.findByOrderId(orderId)
+                    .filter(payment ->
+                            java.util.Objects.equals(
+                                    payment.getOrderKey(),
+                                    order.getOrderKey()
+                            )
+                    )
+                    .map(Payment::getPaymentReference)
+                    .ifPresent(response::setPaymentReference);
+
+        } else {
+
+            paymentRepository
+                    .findHistoricalPaymentsByOrderKey(
+                            order.getOrderKey()
+                    )
+                    .stream()
+                    .max(Comparator
+                            .comparing(Payment::getUpdatedAt,
+                                    Comparator.nullsFirst(
+                                            Comparator.naturalOrder()))
+                            .thenComparing(Payment::getCreatedAt,
+                                    Comparator.nullsFirst(
+                                            Comparator.naturalOrder())))
+                    .map(Payment::getPaymentReference)
+                    .ifPresent(response::setPaymentReference);
+        }
 
 
         List<OrderResponse.OrderItemResponse> responseItems =

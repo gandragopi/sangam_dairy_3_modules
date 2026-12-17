@@ -51,6 +51,7 @@ class SupportManagementServiceTest {
         ticket = new SupportTicket();
         ticket.setId(101L);
         ticket.setCustomerKey("CUST-101");
+        ticket.setCustomerId("CUST-101");
         ticket.setCategory("ORDER");
         ticket.setSubject("Order issue");
         ticket.setDescription("Test description");
@@ -59,7 +60,7 @@ class SupportManagementServiceTest {
 
     @Test
     void changesOpenTicketToInProgressAndCreatesAudit() {
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
         when(ticketRepository.save(any(SupportTicket.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -89,7 +90,7 @@ class SupportManagementServiceTest {
     void changesInProgressToResolvedAndSetsResolvedTime() {
         ticket.setStatus("IN_PROGRESS");
 
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
         when(ticketRepository.save(any(SupportTicket.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -110,7 +111,7 @@ class SupportManagementServiceTest {
     void changesResolvedToClosedAndSetsClosedTime() {
         ticket.setStatus("RESOLVED");
 
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
         when(ticketRepository.save(any(SupportTicket.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -128,7 +129,7 @@ class SupportManagementServiceTest {
 
     @Test
     void rejectsInvalidStatusTransition() {
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
 
         assertThrows(
@@ -148,7 +149,7 @@ class SupportManagementServiceTest {
     void rejectsReplyToClosedTicket() {
         ticket.setStatus("CLOSED");
 
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
 
         assertThrows(
@@ -166,7 +167,7 @@ class SupportManagementServiceTest {
     void rejectsAssignmentToClosedTicket() {
         ticket.setStatus("CLOSED");
 
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
 
         assertThrows(
@@ -185,7 +186,7 @@ class SupportManagementServiceTest {
     void assignsTicketAndCreatesAudit() {
         ticket.setAssignedAdminId(5L);
 
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
         when(ticketRepository.save(any(SupportTicket.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
@@ -241,8 +242,8 @@ class SupportManagementServiceTest {
             org.springframework.web.server.ResponseStatusException.class,
             () -> service.getTickets(
                 null, null, null, null,
-                java.time.LocalDateTime.of(2026, 12, 15, 10, 0),
-                java.time.LocalDateTime.of(2026, 12, 14, 10, 0),
+                java.time.LocalDate.of(2026, 12, 15),
+                java.time.LocalDate.of(2026, 12, 14),
                 0, 20
             )
         );
@@ -275,12 +276,13 @@ class SupportManagementServiceTest {
         );
 
         verify(messageRepository, never())
-            .findByTicketIdOrderByCreatedAtAscIdAsc(anyLong());
+            .findByTicketIdAndCustomerIdOrderByCreatedAtAscIdAsc(anyLong(), anyString());
     }
 
     @Test
     void rejectsLegacyTicketWithoutCustomerKey() {
         ticket.setCustomerKey(null);
+        ticket.setCustomerId(null);
 
         when(ticketRepository.findById(101L))
             .thenReturn(Optional.of(ticket));
@@ -291,12 +293,12 @@ class SupportManagementServiceTest {
         );
 
         verify(messageRepository, never())
-            .findByTicketIdOrderByCreatedAtAscIdAsc(anyLong());
+            .findByTicketIdAndCustomerIdOrderByCreatedAtAscIdAsc(anyLong(), anyString());
     }
 
     @Test
     void savesAdminReplyWithTrimmedMessageAndCorrectCustomer() {
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
 
         when(messageRepository.save(any(SupportMessage.class)))
@@ -316,6 +318,9 @@ class SupportManagementServiceTest {
 
         assertEquals(101L, saved.getTicketId());
         assertEquals("CUST-101", saved.getCustomerKey());
+        assertEquals("CUST-101", saved.getCustomerId());
+        assertNotNull(ticket.getUpdatedAt());
+        verify(ticketRepository).save(ticket);
         assertEquals("ADMIN", saved.getSender());
         assertEquals(10L, saved.getSenderAdminId());
         assertEquals("We are checking your issue.", saved.getMessage());
@@ -323,7 +328,7 @@ class SupportManagementServiceTest {
 
     @Test
     void rejectsBlankAdminReply() {
-        when(ticketRepository.findById(101L))
+        when(ticketRepository.findByIdForUpdate(101L))
             .thenReturn(Optional.of(ticket));
 
         assertThrows(
@@ -375,43 +380,41 @@ class SupportManagementServiceTest {
     }
 
     @Test
-    void filtersMessagesWithDifferentOrMissingCustomerKey() {
+    void retrievesMessagesUsingVerifiedTicketOwnership() {
+
         when(ticketRepository.findById(101L))
-            .thenReturn(Optional.of(ticket));
+                .thenReturn(Optional.of(ticket));
 
         SupportMessage validMessage = new SupportMessage();
+
         validMessage.setId(1L);
         validMessage.setTicketId(101L);
         validMessage.setCustomerKey("CUST-101");
+        validMessage.setCustomerId("CUST-101");
         validMessage.setSender("CUSTOMER");
         validMessage.setMessage("Valid message");
 
-        SupportMessage otherCustomerMessage = new SupportMessage();
-        otherCustomerMessage.setId(2L);
-        otherCustomerMessage.setTicketId(101L);
-        otherCustomerMessage.setCustomerKey("CUST-202");
-        otherCustomerMessage.setSender("CUSTOMER");
-        otherCustomerMessage.setMessage("Other customer message");
-
-        SupportMessage legacyMessage = new SupportMessage();
-        legacyMessage.setId(3L);
-        legacyMessage.setTicketId(101L);
-        legacyMessage.setCustomerKey(null);
-        legacyMessage.setSender("CUSTOMER");
-        legacyMessage.setMessage("Legacy message");
-
-        when(messageRepository.findByTicketIdOrderByCreatedAtAscIdAsc(101L))
-            .thenReturn(java.util.List.of(
-                validMessage,
-                otherCustomerMessage,
-                legacyMessage
-            ));
+        when(messageRepository
+                .findByTicketIdAndCustomerIdOrderByCreatedAtAscIdAsc(
+                        101L,
+                        "CUST-101"
+                ))
+                .thenReturn(java.util.List.of(validMessage));
 
         var result = service.getMessages(101L);
 
         assertEquals(1, result.size());
         assertEquals("CUST-101", result.get(0).customerKey());
         assertEquals("Valid message", result.get(0).message());
+
+        verify(messageRepository)
+                .findByTicketIdAndCustomerIdOrderByCreatedAtAscIdAsc(
+                        101L,
+                        "CUST-101"
+                );
+
+        verify(messageRepository, never())
+                .findByTicketIdOrderByCreatedAtAscIdAsc(anyLong());
     }
 
     @Test
@@ -430,4 +433,94 @@ class SupportManagementServiceTest {
         assertEquals(6L, result.assignedTickets());
         assertEquals(4L, result.unassignedTickets());
     }
+
+    @Test
+    void rejectsOversizedAdminReply() {
+
+        when(ticketRepository.findByIdForUpdate(101L))
+                .thenReturn(Optional.of(ticket));
+
+        var exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> service.reply(
+                        101L,
+                        new SupportReplyRequest(
+                                10L,
+                                "A".repeat(5001)
+                        )
+                )
+        );
+
+        assertEquals(400, exception.getStatusCode().value());
+
+        verify(messageRepository, never())
+                .save(any(SupportMessage.class));
+    }
+
+    @Test
+    void rejectsInvalidAdminIdForReply() {
+
+        when(ticketRepository.findByIdForUpdate(101L))
+                .thenReturn(Optional.of(ticket));
+
+        var exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> service.reply(
+                        101L,
+                        new SupportReplyRequest(
+                                0L,
+                                "Test reply"
+                        )
+                )
+        );
+
+        assertEquals(400, exception.getStatusCode().value());
+
+        verify(messageRepository, never())
+                .save(any(SupportMessage.class));
+    }
+
+    @Test
+    void rejectsReplyToUnownedHistoricalTicket() {
+
+        ticket.setCustomerId(null);
+
+        when(ticketRepository.findByIdForUpdate(101L))
+                .thenReturn(Optional.of(ticket));
+
+        var exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> service.reply(
+                        101L,
+                        new SupportReplyRequest(
+                                10L,
+                                "Test reply"
+                        )
+                )
+        );
+
+        assertEquals(404, exception.getStatusCode().value());
+
+        verify(messageRepository, never())
+                .save(any(SupportMessage.class));
+    }
+
+    @Test
+    void rejectsTicketWithInconsistentCustomerOwnership() {
+
+        ticket.setCustomerId("CUST-202");
+
+        when(ticketRepository.findById(101L))
+                .thenReturn(Optional.of(ticket));
+
+        var exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> service.getMessages(101L)
+        );
+
+        assertEquals(404, exception.getStatusCode().value());
+
+        verifyNoInteractions(messageRepository);
+    }
+
 }

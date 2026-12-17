@@ -1,7 +1,7 @@
 package com.sangam.sangamdairybackend.entity;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "support_messages")
@@ -14,6 +14,11 @@ public class SupportMessage {
     // Nullable for legacy messages without a reliable customer association.
     @Column(name = "customer_key")
     private String customerKey;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "customer_id", length = 255)
+    private String customerId;
+
 
     // Nullable for legacy messages not reliably associated with a ticket.
     @Column(name = "ticket_id")
@@ -29,7 +34,7 @@ public class SupportMessage {
     private String sender;
 
     @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     public SupportMessage() {
     }
@@ -37,7 +42,7 @@ public class SupportMessage {
     @PrePersist
     public void prePersist() {
         if (createdAt == null) {
-            createdAt = LocalDateTime.now();
+            createdAt = Instant.now();
         }
     }
 
@@ -63,8 +68,17 @@ public class SupportMessage {
     public String getSender() { return sender; }
     public void setSender(String sender) { this.sender = sender; }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
+
+    public String getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(String customerId) {
+        this.customerId = customerId;
+    }
+
 }

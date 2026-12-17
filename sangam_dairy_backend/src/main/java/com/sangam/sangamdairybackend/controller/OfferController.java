@@ -8,7 +8,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/offers")
-@CrossOrigin(origins = "*")
 @SuppressWarnings("all")
 public class OfferController {
 
@@ -30,6 +29,8 @@ public class OfferController {
 
     @GetMapping("/verify/{code}")
     public Offer verifyOffer(@PathVariable String code) {
-        return offerRepository.findByCode(code).orElseThrow(() -> new RuntimeException("Invalid offer code"));
+        return offerRepository.findByCode(code).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND,
+                "Offer not found."));
     }
 }

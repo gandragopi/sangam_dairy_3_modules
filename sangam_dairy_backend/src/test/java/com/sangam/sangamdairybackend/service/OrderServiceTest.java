@@ -187,7 +187,7 @@ Product firstProduct = mock(Product.class);
         when(orderItemRepository.findByOrderId(101L))
                 .thenReturn(List.of(firstItem, secondItem));
 
-        when(paymentRepository.findByOrderKey("ORD-101"))
+        when(paymentRepository.findHistoricalPaymentsByOrderKey("ORD-101"))
                 .thenReturn(List.of(payment));
 
         OrderResponse response = orderService.getOrderDetails(101L);

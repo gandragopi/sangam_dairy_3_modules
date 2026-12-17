@@ -33,7 +33,6 @@ build/
 .vscode/
 
 # Local secrets and configuration
-src/main/resources/application.properties
 .env
 .env.*
 !.env.example
@@ -45,3 +44,19 @@ target/
 .idea_backup/
 
 src/test/java/com/sangam/sangamdairybackend/MailTest.java
+
+# Security-sensitive local files
+.env
+.env.*
+!.env.example
+
+application-secrets.properties
+application-secrets.yml
+application-secrets.yaml
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore

@@ -1,115 +1,143 @@
 package com.sangam.sangamdairybackend.controller;
 
 import com.sangam.sangamdairybackend.entity.CartItem;
-import com.sangam.sangamdairybackend.repository.CartItemRepository;
+import com.sangam.sangamdairybackend.service.CustomerCartService;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/cart")
-@CrossOrigin(origins = "*")
-@SuppressWarnings("all")
 public class CartController {
 
-    private final CartItemRepository cartItemRepository;
+    private final CustomerCartService cartService;
 
-    public CartController(CartItemRepository cartItemRepository) {
-        this.cartItemRepository = cartItemRepository;
+    public CartController(
+            CustomerCartService cartService) {
+
+        this.cartService = cartService;
     }
-
-    // ============================================================
-    // GET CART
-    // ============================================================
 
     @GetMapping("/{cartKey}")
-    public List<CartItem> getCart(
-            @PathVariable String cartKey) {
+    public ResponseEntity<List<CartItem>> getCart(
+            @PathVariable String cartKey,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        return cartItemRepository.findByCartKey(cartKey);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        cartService.getCart(jwt, cartKey)
+                );
     }
-
-    // ============================================================
-    // ADD TO CART
-    // ============================================================
 
     @PostMapping
-    public CartItem addToCart(
-            @RequestBody CartItem cartItem) {
+    public ResponseEntity<CartItem> addToCart(
+            @Valid @RequestBody AddCartItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        var existingItem =
-                cartItemRepository
-                        .findByCartKeyAndProductIdAndPackSize(
-                                cartItem.getCartKey(),
-                                cartItem.getProductId(),
-                                cartItem.getPackSize()
-                        );
-
-        if (existingItem.isPresent()) {
-
-            CartItem item = existingItem.get();
-
-            int oldQuantity =
-                    item.getQuantity() == null
-                            ? 0
-                            : item.getQuantity();
-
-            int newQuantity =
-                    cartItem.getQuantity() == null
-                            ? 1
-                            : cartItem.getQuantity();
-
-            item.setQuantity(oldQuantity + newQuantity);
-
-            return cartItemRepository.save(item);
-        }
-
-        return cartItemRepository.save(cartItem);
-    }
-
-    // ============================================================
-    // UPDATE QUANTITY
-    // ============================================================
-
-    @PutMapping("/{id}")
-    public CartItem updateQuantity(
-            @PathVariable Long id,
-            @RequestBody CartItem cartItem) {
-
-        CartItem existingItem =
-                cartItemRepository.findById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Cart item not found with id: " + id
-                                )
-                        );
-
-        existingItem.setQuantity(
-                cartItem.getQuantity()
+        CartItem item = cartService.addItem(
+                jwt,
+                request.cartKey(),
+                request.productId(),
+                request.packSize(),
+                request.quantity()
         );
 
-        return cartItemRepository.save(existingItem);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(item);
     }
 
-    // ============================================================
-    // REMOVE ITEM
-    // ============================================================
+    @PutMapping("/{id}")
+    public ResponseEntity<CartItem> updateQuantity(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCartQuantityRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        CartItem item = cartService.updateQuantity(
+                jwt,
+                id,
+                request.quantity()
+        );
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(item);
+    }
 
     @DeleteMapping("/{id}")
-    public void removeFromCart(
-            @PathVariable Long id) {
+    public ResponseEntity<Void> removeFromCart(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        cartItemRepository.deleteById(id);
+        cartService.removeItem(jwt, id);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .build();
     }
 
-    // ============================================================
-    // CLEAR CART
-    // ============================================================
-
     @DeleteMapping("/clear/{cartKey}")
-    public void clearCart(
-            @PathVariable String cartKey) {
+    public ResponseEntity<Void> clearCart(
+            @PathVariable String cartKey,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        cartItemRepository.deleteByCartKey(cartKey);
+        cartService.clearCart(jwt, cartKey);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .build();
+    }
+
+    public record AddCartItemRequest(
+
+            @Size(max = 255)
+            String cartKey,
+
+            @NotNull
+            @Positive
+            Long productId,
+
+            @NotBlank
+            @Size(max = 255)
+            String packSize,
+
+            @NotNull
+            @Min(1)
+            @Max(100)
+            Integer quantity) {
+
+        @Override
+        public String toString() {
+
+            return "AddCartItemRequest[REDACTED]";
+        }
+    }
+
+    public record UpdateCartQuantityRequest(
+
+            @NotNull
+            @Min(1)
+            @Max(100)
+            Integer quantity) {
+
+        @Override
+        public String toString() {
+
+            return "UpdateCartQuantityRequest[REDACTED]";
+        }
     }
 }

@@ -12,7 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +22,9 @@ import java.util.Locale;
 @Service
 @Transactional
 public class SupportManagementService {
+
+    private static final ZoneId SUPPORT_BUSINESS_ZONE =
+            ZoneId.of("Asia/Kolkata");
 
     private final SupportTicketRepository ticketRepository;
     private final SupportMessageRepository messageRepository;
@@ -48,8 +53,8 @@ public class SupportManagementService {
             String search,
             String status,
             Long assignedAdminId,
-            LocalDateTime fromDate,
-            LocalDateTime toDate,
+            LocalDate fromDate,
+            LocalDate toDate,
             int page,
             int size
     ) {
@@ -58,6 +63,14 @@ public class SupportManagementService {
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw badRequest("fromDate cannot be after toDate.");
         }
+
+        final Instant fromInstant = fromDate == null
+                ? null
+                : fromDate.atStartOfDay(SUPPORT_BUSINESS_ZONE).toInstant();
+
+        final Instant toInstant = toDate == null
+                ? null
+                : toDate.plusDays(1).atStartOfDay(SUPPORT_BUSINESS_ZONE).toInstant();
 
         List<String> matchingCustomerIds = new ArrayList<>();
 
@@ -78,7 +91,7 @@ public class SupportManagementService {
             List<Predicate> predicates = new ArrayList<>();
 
             // Do not expose legacy tickets without reliable customer links.
-            predicates.add(cb.isNotNull(root.get("customerKey")));
+            predicates.add(cb.isNotNull(root.get("customerId")));
 
             if (ticketId != null) {
                 predicates.add(cb.equal(root.get("id"), ticketId));
@@ -88,12 +101,12 @@ public class SupportManagementService {
                 String pattern = "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
 
                 Predicate customerKeyMatch = cb.like(
-                        cb.lower(root.get("customerKey")), pattern
+                        cb.lower(root.get("customerId")), pattern
                 );
 
                 Predicate customerIdMatch = customerIdsForFilter.isEmpty()
                         ? cb.disjunction()
-                        : root.get("customerKey").in(customerIdsForFilter);
+                        : root.get("customerId").in(customerIdsForFilter);
 
                 predicates.add(cb.or(customerKeyMatch, customerIdMatch));
             }
@@ -111,15 +124,15 @@ public class SupportManagementService {
                 ));
             }
 
-            if (fromDate != null) {
+            if (fromInstant != null) {
                 predicates.add(cb.greaterThanOrEqualTo(
-                        root.get("createdAt"), fromDate
+                        root.<Instant>get("createdAt"), fromInstant
                 ));
             }
 
-            if (toDate != null) {
-                predicates.add(cb.lessThanOrEqualTo(
-                        root.get("createdAt"), toDate
+            if (toInstant != null) {
+                predicates.add(cb.lessThan(
+                        root.<Instant>get("createdAt"), toInstant
                 ));
             }
 
@@ -170,11 +183,11 @@ public class SupportManagementService {
         SupportTicket ticket = findLinkedTicket(ticketId);
 
         return messageRepository
-                .findByTicketIdOrderByCreatedAtAscIdAsc(ticketId)
-                .stream()
-                .filter(message ->
-                        ticket.getCustomerKey().equals(message.getCustomerKey())
+                .findByTicketIdAndCustomerIdOrderByCreatedAtAscIdAsc(
+                        ticketId,
+                        ticket.getCustomerId()
                 )
+                .stream()
                 .map(this::toMessageResponse)
                 .toList();
     }
@@ -187,10 +200,21 @@ public class SupportManagementService {
             Long ticketId,
             SupportReplyRequest request
     ) {
-        SupportTicket ticket = findLinkedTicket(ticketId);
+        SupportTicket ticket = findLinkedTicketForUpdate(ticketId);
 
-        if (request.message() == null || request.message().isBlank()) {
-            throw badRequest("Message cannot be empty.");
+        if (request == null
+                || request.adminId() == null
+                || request.adminId() <= 0
+                || request.message() == null
+                || request.message().isBlank()
+                || request.message().length() > 5000
+                || request.message().codePoints().anyMatch(cp ->
+                        Character.isISOControl(cp)
+                        && cp != '\n'
+                        && cp != '\r'
+                        && cp != '\t'
+                )) {
+            throw badRequest("Invalid support reply.");
         }
 
         if ("CLOSED".equalsIgnoreCase(ticket.getStatus())) {
@@ -199,11 +223,15 @@ public class SupportManagementService {
 
         SupportMessage message = new SupportMessage();
         message.setTicketId(ticketId);
-        message.setCustomerKey(ticket.getCustomerKey());
+        message.setCustomerKey(ticket.getCustomerId());
+        message.setCustomerId(ticket.getCustomerId());
         message.setSender("ADMIN");
         message.setSenderAdminId(request.adminId());
         message.setMessage(request.message().trim());
-        message.setCreatedAt(LocalDateTime.now());
+        message.setCreatedAt(Instant.now());
+
+        ticket.setUpdatedAt(Instant.now());
+        ticketRepository.save(ticket);
 
         SupportMessage saved = messageRepository.save(message);
 
@@ -218,7 +246,7 @@ public class SupportManagementService {
             Long ticketId,
             SupportStatusRequest request
     ) {
-        SupportTicket ticket = findLinkedTicket(ticketId);
+        SupportTicket ticket = findLinkedTicketForUpdate(ticketId);
 
         String oldStatus = normalizeStatus(ticket.getStatus());
         String newStatus = normalizeStatus(request.status());
@@ -243,13 +271,13 @@ public class SupportManagementService {
         ticket.setStatus(newStatus);
 
         if ("RESOLVED".equals(newStatus)) {
-            ticket.setResolvedAt(LocalDateTime.now());
+            ticket.setResolvedAt(Instant.now());
         } else if ("IN_PROGRESS".equals(newStatus)) {
             ticket.setResolvedAt(null);
         }
 
         if ("CLOSED".equals(newStatus)) {
-            ticket.setClosedAt(LocalDateTime.now());
+            ticket.setClosedAt(Instant.now());
         }
 
         SupportTicket saved = ticketRepository.save(ticket);
@@ -273,7 +301,7 @@ public class SupportManagementService {
             Long ticketId,
             SupportAssignmentRequest request
     ) {
-        SupportTicket ticket = findLinkedTicket(ticketId);
+        SupportTicket ticket = findLinkedTicketForUpdate(ticketId);
 
         if ("CLOSED".equalsIgnoreCase(ticket.getStatus())) {
             throw badRequest("Cannot assign a CLOSED ticket.");
@@ -303,7 +331,7 @@ public class SupportManagementService {
     @Transactional(readOnly = true)
     public SupportSummaryResponse getSummary() {
         Specification<SupportTicket> linked =
-                (root, query, cb) -> cb.isNotNull(root.get("customerKey"));
+                (root, query, cb) -> cb.isNotNull(root.get("customerId"));
 
         long total = ticketRepository.count(linked);
 
@@ -355,8 +383,8 @@ public class SupportManagementService {
 
         Specification<SupportTicket> specification = (root, query, cb) ->
                 cb.and(
-                        cb.equal(root.get("customerKey"), customerKey),
-                        cb.isNotNull(root.get("customerKey"))
+                        cb.equal(root.get("customerId"), customerKey),
+                        cb.isNotNull(root.get("customerId"))
                 );
 
         Pageable pageable = PageRequest.of(
@@ -395,8 +423,9 @@ public class SupportManagementService {
                         HttpStatus.NOT_FOUND, "Support ticket not found."
                 ));
 
-        if (ticket.getCustomerKey() == null
-                || ticket.getCustomerKey().isBlank()) {
+        if (ticket.getCustomerId() == null
+                || ticket.getCustomerId().isBlank()
+                || !ticket.getCustomerId().equals(ticket.getCustomerKey())) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Support ticket not found."
             );
@@ -409,9 +438,9 @@ public class SupportManagementService {
         String customerName = null;
         String customerEmail = null;
 
-        if (ticket.getCustomerKey() != null) {
+        if (ticket.getCustomerId() != null) {
             Customer customer = customerRepository
-                    .findById(ticket.getCustomerKey())
+                    .findById(ticket.getCustomerId())
                     .orElse(null);
 
             if (customer != null) {
@@ -469,7 +498,7 @@ public class SupportManagementService {
     private long countByStatus(String status) {
         return ticketRepository.count((root, query, cb) ->
                 cb.and(
-                        cb.isNotNull(root.get("customerKey")),
+                        cb.isNotNull(root.get("customerId")),
                         cb.equal(cb.upper(root.get("status")), status)
                 )
         );
@@ -494,4 +523,33 @@ public class SupportManagementService {
     private ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
+
+    private SupportTicket findLinkedTicketForUpdate(Long ticketId) {
+
+        if (ticketId == null || ticketId <= 0) {
+            throw badRequest("Invalid ticket ID.");
+        }
+
+        SupportTicket ticket = ticketRepository
+                .findByIdForUpdate(ticketId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Support ticket not found."
+                ));
+
+        if (ticket.getCustomerId() == null
+                || ticket.getCustomerId().isBlank()
+                || !ticket.getCustomerId().equals(
+                        ticket.getCustomerKey()
+                )) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Support ticket not found."
+            );
+        }
+
+        return ticket;
+    }
+
 }

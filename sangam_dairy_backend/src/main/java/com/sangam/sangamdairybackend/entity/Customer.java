@@ -3,6 +3,8 @@ package com.sangam.sangamdairybackend.entity;
 
 import com.fasterxml.jackson.annotation.JsonProperty;import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.Instant;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @SuppressWarnings("all")
 @Entity
@@ -26,6 +28,31 @@ public class Customer {
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
+
+    @JsonIgnore
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = false;
+
+    @JsonIgnore
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    @JsonIgnore
+    @Column(name = "mobile_verified", nullable = false)
+    private boolean mobileVerified = false;
+
+    @JsonIgnore
+    @Column(name = "mobile_verified_at")
+    private Instant mobileVerifiedAt;
+
+    @JsonIgnore
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
+
+    @JsonIgnore
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion = 0L;
+
 
     public Customer() {
     }
@@ -140,4 +167,73 @@ public class Customer {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.joinedDate = createdAt;
     }
+
+
+    @JsonIgnore
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    @JsonIgnore
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public void setEmailVerifiedAt(Instant emailVerifiedAt) {
+        this.emailVerifiedAt = emailVerifiedAt;
+    }
+
+    @JsonIgnore
+    public boolean isMobileVerified() {
+        return mobileVerified;
+    }
+
+    public void setMobileVerified(boolean mobileVerified) {
+        this.mobileVerified = mobileVerified;
+    }
+
+    @JsonIgnore
+    public Instant getMobileVerifiedAt() {
+        return mobileVerifiedAt;
+    }
+
+    public void setMobileVerifiedAt(Instant mobileVerifiedAt) {
+        this.mobileVerifiedAt = mobileVerifiedAt;
+    }
+
+    @JsonIgnore
+    public Instant getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChangedAt(Instant passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
+    }
+
+    @JsonIgnore
+    public long getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(long tokenVersion) {
+
+        if (tokenVersion < 0) {
+            throw new IllegalArgumentException(
+                    "Token version cannot be negative"
+            );
+        }
+
+        this.tokenVersion = tokenVersion;
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion = Math.incrementExact(
+                this.tokenVersion
+        );
+    }
+
 }

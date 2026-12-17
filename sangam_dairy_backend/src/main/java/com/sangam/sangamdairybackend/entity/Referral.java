@@ -11,6 +11,10 @@ public class Referral {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "referrer_customer_id", length = 255)
+    private String referrerCustomerId;
+
     @Column(nullable = false)
     private String referrerKey;
 
@@ -33,4 +37,12 @@ public class Referral {
     public String getRefereeEmail() { return refereeEmail; } public void setRefereeEmail(String v) { refereeEmail = v; }
     public String getStatus() { return status; } public void setStatus(String v) { status = v; }
     public LocalDateTime getCreatedAt() { return createdAt; } public void setCreatedAt(LocalDateTime v) { createdAt = v; }
+
+    public String getReferrerCustomerId() {
+        return this.referrerCustomerId;
+    }
+
+    public void setReferrerCustomerId(String value) {
+        this.referrerCustomerId = value;
+    }
 }

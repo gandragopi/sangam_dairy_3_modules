@@ -1,6 +1,6 @@
 package com.sangam.sangamdairybackend.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record SupportTicketResponse(
         Long id,
@@ -12,9 +12,9 @@ public record SupportTicketResponse(
         String description,
         String status,
         Long assignedAdminId,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt,
-        LocalDateTime resolvedAt,
-        LocalDateTime closedAt
+        Instant createdAt,
+        Instant updatedAt,
+        Instant resolvedAt,
+        Instant closedAt
 ) {
 }

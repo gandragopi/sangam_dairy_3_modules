@@ -12,6 +12,10 @@ public class WalletTransaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "customer_id", length = 255)
+    private String customerId;
+
     @Column(nullable = false)
     private String customerKey;
 
@@ -38,4 +42,12 @@ public class WalletTransaction {
     public String getDescription() { return description; } public void setDescription(String v) { description = v; }
     public int getLoyaltyPoints() { return loyaltyPoints; } public void setLoyaltyPoints(int v) { loyaltyPoints = v; }
     public LocalDateTime getCreatedAt() { return createdAt; } public void setCreatedAt(LocalDateTime v) { createdAt = v; }
+
+    public String getCustomerId() {
+        return this.customerId;
+    }
+
+    public void setCustomerId(String value) {
+        this.customerId = value;
+    }
 }

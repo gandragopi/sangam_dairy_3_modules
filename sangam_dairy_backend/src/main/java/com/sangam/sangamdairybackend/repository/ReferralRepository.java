@@ -7,4 +7,9 @@ import java.util.List;
 @SuppressWarnings("all")
 public interface ReferralRepository extends JpaRepository<Referral, Long> {
     List<Referral> findByReferrerKey(String referrerKey);
+
+    java.util.List<Referral>
+        findByReferrerCustomerIdOrderByIdDesc(
+            String referrerCustomerId
+        );
 }

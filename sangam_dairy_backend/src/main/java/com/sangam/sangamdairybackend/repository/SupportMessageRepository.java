@@ -15,4 +15,15 @@ public interface SupportMessageRepository
     List<SupportMessage> findByTicketIdOrderByCreatedAtAscIdAsc(
             Long ticketId
     );
+
+    List<SupportMessage>
+            findByCustomerIdOrderByCreatedAtAscIdAsc(
+                    String customerId
+            );
+
+    List<SupportMessage>
+            findByTicketIdAndCustomerIdOrderByCreatedAtAscIdAsc(
+                    Long ticketId,
+                    String customerId
+            );
 }

@@ -14,6 +14,11 @@ public class DeliverySchedule {
     @Column(nullable = false)
     private String customerKey;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "customer_id", length = 255)
+    private String customerId;
+
+
     @Column(nullable = false)
     private LocalDate deliveryDate;
 
@@ -34,4 +39,13 @@ public class DeliverySchedule {
     public String getItemName() { return itemName; } public void setItemName(String v) { itemName = v; }
     public int getQuantity() { return quantity; } public void setQuantity(int v) { quantity = v; }
     public String getStatus() { return status; } public void setStatus(String v) { status = v; }
+
+    public String getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(String customerId) {
+        this.customerId = customerId;
+    }
+
 }

@@ -4,6 +4,8 @@ import com.sangam.sangamdairybackend.dto.OrderCreateRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,11 +17,19 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.springframework.test.context.ContextConfiguration(
+    initializers = com.sangam.sangamdairybackend.config.TestDatabaseSafetyInitializer.class
+)
 @SpringBootTest(properties = {
-    "spring.datasource.url=jdbc:postgresql://localhost:5432/sangam_dairy_integration_test",
-    "spring.datasource.username=postgres",
-    "spring.datasource.password=${DB_TEST_PASSWORD}",
-    "spring.flyway.enabled=false",
+    "spring.datasource.url=jdbc:postgresql://localhost:5432/sangam_dairy_customer_security_test",
+    "spring.datasource.username=sangam_dairy_customer_security_test_user",
+    "spring.datasource.password=${CUSTOMER_SECURITY_TEST_DB_PASSWORD}",
+    "spring.flyway.enabled=true",
+    "spring.flyway.clean-disabled=true",
+    "spring.flyway.validate-on-migrate=true",
+    "spring.flyway.baseline-on-migrate=false",
+    "spring.flyway.out-of-order=false",
+    "spring.sql.init.mode=never",
     "support.service-jwt.secret=U2FuZ2FtRGFpcnlJbnRlZ3JhdGlvblRlc3RTZWNyZXRLZXkzMkJ5dGVzISE=",
     "support.service-jwt.issuer=test-integration",
     "support.service-jwt.audience=test-integration-audience",
@@ -35,17 +45,78 @@ class OrderTransactionIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    private Long standardProductId;
+    private Long variantProductId;
+
+    @BeforeEach
+    void createProductFixtures() {
+
+        standardProductId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO products
+                (name, category, pack_size, price, stock_quantity, active)
+                VALUES (?, ?, ?, ?, ?, ?)
+                RETURNING id
+                """,
+                Long.class,
+                "Security Test Standard Product " + UUID.randomUUID(),
+                "INTEGRATION_TEST",
+                "1 L",
+                60.00,
+                100,
+                true
+        );
+
+        variantProductId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO products
+                (name, category, pack_size, price,
+                 stock_quantity, active, variants)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                RETURNING id
+                """,
+                Long.class,
+                "Security Test Variant Product " + UUID.randomUUID(),
+                "INTEGRATION_TEST",
+                "180 ML",
+                15.00,
+                100,
+                true,
+                """
+                [
+                    {"packSize":"180 ML","price":15.00},
+                    {"packSize":"500 ML","price":30.00}
+                ]
+                """
+        );
+    }
+
+    @AfterEach
+    void removeProductFixtures() {
+
+        if (variantProductId != null) {
+            jdbcTemplate.update(
+                    "DELETE FROM products WHERE id = ?",
+                    variantProductId
+            );
+        }
+
+        if (standardProductId != null) {
+            jdbcTemplate.update(
+                    "DELETE FROM products WHERE id = ?",
+                    standardProductId
+            );
+        }
+    }
+
+
     @Test
     void shouldRollbackOrderWhenOrderItemInsertFails() {
 
         String orderKey = "rollback-" + UUID.randomUUID();
 
         Map<String, Object> product = jdbcTemplate.queryForMap(
-            "SELECT id, name, price, pack_size FROM products " +
-            "WHERE active = true AND price > 0 " +
-            "AND pack_size IS NOT NULL " +
-            "AND (variants IS NULL OR variants = '') " +
-            "ORDER BY id LIMIT 1"
+            "SELECT id, name, price, pack_size FROM products WHERE id = ?", standardProductId
         );
 
         Long productId = ((Number) product.get("id")).longValue();
@@ -94,9 +165,31 @@ class OrderTransactionIntegrationTest {
 
             request.setItems(List.of(item));
 
-            assertThrows(
+            RuntimeException failure = assertThrows(
                 RuntimeException.class,
                 () -> orderService.createOrder(request)
+            );
+
+            Throwable cause = failure;
+            boolean intentionalFailureFound = false;
+
+            while (cause != null) {
+                if (cause instanceof java.sql.SQLException sqlException
+                        && "P0001".equals(sqlException.getSQLState())
+                        && sqlException.getMessage() != null
+                        && sqlException.getMessage().contains(
+                            "Intentional integration test failure")) {
+
+                    intentionalFailureFound = true;
+                    break;
+                }
+
+                cause = cause.getCause();
+            }
+
+            assertTrue(
+                intentionalFailureFound,
+                "Expected the intentional PostgreSQL trigger failure"
             );
 
             Integer orderCount = jdbcTemplate.queryForObject(
@@ -121,8 +214,7 @@ class OrderTransactionIntegrationTest {
     @Test
     void shouldCreateOrderUsingActualDatabaseVariantPrice() throws Exception {
         Map<String, Object> product = jdbcTemplate.queryForMap(
-            "SELECT id, name, variants FROM products WHERE name = ? AND active = true",
-            "Double Toned Milk"
+            "SELECT id, name, variants FROM products WHERE id = ?", variantProductId
         );
 
         JsonNode variants = new ObjectMapper().readTree((String) product.get("variants"));
@@ -185,8 +277,7 @@ class OrderTransactionIntegrationTest {
     @Test
     void shouldApplyFreeDeliveryWhenSubtotalIsAtLeast500() throws Exception {
         Map<String, Object> product = jdbcTemplate.queryForMap(
-            "SELECT id, name, variants FROM products WHERE name = ? AND active = true",
-            "Double Toned Milk"
+            "SELECT id, name, variants FROM products WHERE id = ?", variantProductId
         );
 
         JsonNode variants = new ObjectMapper().readTree((String) product.get("variants"));
@@ -242,8 +333,7 @@ class OrderTransactionIntegrationTest {
     @Test
     void shouldRejectTamperedProductPrice() throws Exception {
         Map<String, Object> product = jdbcTemplate.queryForMap(
-            "SELECT id, name FROM products WHERE name = ? AND active = true",
-            "Double Toned Milk"
+            "SELECT id, name FROM products WHERE id = ?", variantProductId
         );
 
         Long productId = ((Number) product.get("id")).longValue();
@@ -267,9 +357,14 @@ class OrderTransactionIntegrationTest {
         item.setQuantity(1);
         request.setItems(List.of(item));
 
-        assertThrows(
+        IllegalArgumentException failure = assertThrows(
             IllegalArgumentException.class,
             () -> orderService.createOrder(request)
+        );
+
+        assertTrue(
+            failure.getMessage().startsWith("Product price mismatch:"),
+            "Expected rejection due to tampered product price"
         );
 
         Integer orderCount = jdbcTemplate.queryForObject(
@@ -285,8 +380,7 @@ class OrderTransactionIntegrationTest {
     @Test
     void shouldRejectIncorrectOrderTotal() throws Exception {
         Map<String, Object> product = jdbcTemplate.queryForMap(
-            "SELECT id, name FROM products WHERE name = ? AND active = true",
-            "Double Toned Milk"
+            "SELECT id, name FROM products WHERE id = ?", variantProductId
         );
 
         String orderKey = "wrong-total-" + UUID.randomUUID();
@@ -309,9 +403,14 @@ class OrderTransactionIntegrationTest {
         item.setQuantity(1);
         request.setItems(List.of(item));
 
-        assertThrows(
+        IllegalArgumentException failure = assertThrows(
             IllegalArgumentException.class,
             () -> orderService.createOrder(request)
+        );
+
+        assertTrue(
+            failure.getMessage().startsWith("Order total mismatch."),
+            "Expected rejection due to incorrect order total"
         );
 
         Integer orderCount = jdbcTemplate.queryForObject(

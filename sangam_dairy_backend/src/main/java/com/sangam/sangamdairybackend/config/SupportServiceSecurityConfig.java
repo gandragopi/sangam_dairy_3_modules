@@ -130,6 +130,7 @@ public class SupportServiceSecurityConfig {
 
         http
             .securityMatcher("/api/internal/support/**")
+            .cors(org.springframework.security.config.Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
@@ -149,16 +150,42 @@ public class SupportServiceSecurityConfig {
     ) throws Exception {
 
         http
+            .cors(org.springframework.security.config.Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .authorizeHttpRequests(auth -> auth
-    .requestMatchers("/api/support/tickets/**").denyAll()
-    .requestMatchers("/api/internal/customers/**").denyAll()
-    .anyRequest().permitAll()
+    .requestMatchers(
+        org.springframework.http.HttpMethod.POST,
+        "/api/auth/send-otp",
+        "/api/auth/verify-otp",
+        "/api/auth/register",
+        "/api/auth/login-password",
+        "/api/auth/login-otp",
+        "/api/auth/forgot-password",
+        "/api/auth/reset-password"
+    ).permitAll()
+    .requestMatchers(
+        "/api/products/admin",
+        "/api/products/admin/**"
+    ).denyAll()
+    .requestMatchers(
+        org.springframework.http.HttpMethod.GET,
+        "/api/health",
+        "/api/products",
+        "/api/products/",
+        "/api/products/all",
+        "/api/products/active",
+        "/api/products/{id}",
+        "/api/products/category/{category}",
+        "/api/banners",
+        "/api/banners/{id}",
+        "/api/offers",
+        "/api/offers/verify/{code}"
+    ).permitAll()
+    .anyRequest().denyAll()
 );
         return http.build();
     }
 }
-

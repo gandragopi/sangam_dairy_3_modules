@@ -12,11 +12,18 @@ public class Subscription {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "customer_id", length = 255)
+    private String customerId;
+
     @Column(nullable = false)
     private String customerKey;
 
     @Column(nullable = false)
     private Long productId;
+
+    @Column(name = "pack_size", length = 255)
+    private String packSize;
 
     @Column(nullable = false)
     private String productName;
@@ -50,4 +57,20 @@ public class Subscription {
     public String getStatus() { return status; } public void setStatus(String v) { status = v; }
     public LocalDateTime getStartDate() { return startDate; } public void setStartDate(LocalDateTime v) { startDate = v; }
     public LocalDateTime getCreatedAt() { return createdAt; } public void setCreatedAt(LocalDateTime v) { createdAt = v; }
+
+    public String getCustomerId() {
+        return this.customerId;
+    }
+
+    public void setCustomerId(String value) {
+        this.customerId = value;
+    }
+
+    public String getPackSize() {
+        return packSize;
+    }
+
+    public void setPackSize(String packSize) {
+        this.packSize = packSize;
+    }
 }

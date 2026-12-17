@@ -1,33 +1,46 @@
 package com.sangam.sangamdairybackend.controller;
 
-import com.sangam.sangamdairybackend.entity.Referral;
-import com.sangam.sangamdairybackend.repository.ReferralRepository;
+import com.sangam.sangamdairybackend.service.CustomerReferralService;
+import com.sangam.sangamdairybackend.service.CustomerReferralService.ReferralResponse;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/referrals")
-@CrossOrigin(origins = "*")
-@SuppressWarnings("all")
+@RequestMapping({"/api/referrals", "/api/referral"})
 public class ReferralController {
 
-    private final ReferralRepository referralRepository;
+    private final CustomerReferralService referralService;
 
-    public ReferralController(ReferralRepository referralRepository) {
-        this.referralRepository = referralRepository;
+    public ReferralController(
+            CustomerReferralService referralService) {
+
+        this.referralService = referralService;
     }
 
     @GetMapping
-    public List<Referral> getReferrals(@RequestParam(required = false) String referrerKey) {
-        if (referrerKey == null || referrerKey.trim().isEmpty()) {
-            return List.of();
-        }
-        return referralRepository.findByReferrerKey(referrerKey.trim());
+    public ResponseEntity<List<ReferralResponse>> getReferrals(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String referrerKey) {
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(referralService.getReferrals(
+                        jwt,
+                        referrerKey
+                ));
     }
 
-    @PostMapping
-    public Referral createReferral(@RequestBody Referral referral) {
-        return referralRepository.save(referral);
+    @GetMapping("/{referrerKey}")
+    public ResponseEntity<List<ReferralResponse>> getReferralsByKey(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String referrerKey) {
+
+        return getReferrals(jwt, referrerKey);
     }
 }
